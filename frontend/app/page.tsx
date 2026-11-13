@@ -2,6 +2,7 @@
 
 import { useState, useCallback, useRef } from "react";
 import { useRouter } from "next/navigation";
+import Link from "next/link";
 import { uploadCall } from "../lib/api";
 
 export default function HomePage() {
@@ -62,7 +63,7 @@ export default function HomePage() {
           Analyze Your Sales Calls
         </h1>
         <p style={{ color: "var(--text-secondary)", fontSize: 15, marginBottom: 32 }}>
-          Upload an audio file to get real-time transcription, sentiment analysis, and actionable insights.
+          Upload a recording to review its transcript, sentiment signals, and answers linked to source passages.
         </p>
 
         <form onSubmit={onSubmit}>
@@ -148,9 +149,9 @@ export default function HomePage() {
         </form>
 
         <div style={{ marginTop: 16 }}>
-          <a href="/calls" className="btn btn-secondary" style={{ width: "100%" }}>
+          <Link href="/calls" className="btn btn-secondary" style={{ width: "100%" }}>
             View Past Calls
-          </a>
+          </Link>
         </div>
       </div>
     </main>

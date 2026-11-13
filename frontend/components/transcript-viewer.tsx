@@ -38,7 +38,7 @@ export function TranscriptViewer({ segments, isLoading }: TranscriptViewerProps)
 
   return (
     <div>
-      <h4>Live Transcript</h4>
+      <h4>Recorded transcript</h4>
       <div
         ref={containerRef}
         style={{

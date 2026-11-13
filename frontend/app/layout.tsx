@@ -4,10 +4,10 @@ import { ClientLayout } from "./client-layout";
 
 export const metadata = {
   title: {
-    default: "SalesLens - Real-Time Call Intelligence",
+    default: "SalesLens | Recorded conversation review",
     template: "%s | SalesLens",
   },
-  description: "Upload and analyze sales calls with real-time transcription, sentiment analysis, and AI-powered insights.",
+  description: "Review uploaded sales recordings with speaker transcripts, source-matched answer passages, and inspectable call analysis.",
 };
 
 export default function RootLayout({ children }: { children: ReactNode }) {

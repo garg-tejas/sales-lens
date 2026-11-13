@@ -1,5 +1,6 @@
 import Link from "next/link";
 import { fetchCalls } from "../../lib/api";
+import type { Call } from "../../lib/types";
 import { EmptyState } from "../../components/empty-state";
 
 function formatDate(dateStr: string): string {
@@ -15,10 +16,11 @@ function formatDate(dateStr: string): string {
 
 export default async function CallsPage() {
   let calls: Call[] = [];
+  let loadFailed = false;
   try {
     calls = await fetchCalls();
   } catch {
-    calls = [];
+    loadFailed = true;
   }
 
   return (
@@ -27,7 +29,7 @@ export default async function CallsPage() {
         <div style={{ marginBottom: 24 }}>
           <h1>Past Calls</h1>
           <p style={{ color: "var(--text-secondary)", fontSize: 14, marginTop: 4 }}>
-            {calls.length === 0 ? "No calls analyzed yet" : `${calls.length} call${calls.length > 1 ? "s" : ""} analyzed`}
+            {loadFailed ? "Recording library unavailable" : calls.length === 0 ? "No calls analyzed yet" : `${calls.length} call${calls.length > 1 ? "s" : ""} analyzed`}
           </p>
         </div>
 
@@ -42,9 +44,9 @@ export default async function CallsPage() {
                   <line x1="8" y1="23" x2="16" y2="23" />
                 </svg>
               }
-              title="No calls yet"
-              description="Upload your first sales call to get started with real-time analysis."
-              action={{ label: "Upload a Call", href: "/" }}
+              title={loadFailed ? "Could not load recordings" : "No calls yet"}
+              description={loadFailed ? "The service could not return your recording library. Refresh this page to try again; this does not mean your recordings are missing." : "Upload a recording to review its transcript and source-linked analysis."}
+              action={loadFailed ? undefined : { label: "Upload a Call", href: "/" }}
             />
           </div>
         ) : (

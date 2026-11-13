@@ -39,16 +39,20 @@ export interface Insights {
 }
 
 export interface SentimentPoint {
-  timestamp: string;
+  timestamp: string | number;
   score: number;
 }
 
 export interface QAResponse {
   answer: string;
   sources?: string[];
+  citations?: { chunk_id: string; quote: string; start_time: number; end_time: number }[];
+  grounding_status?: "source_matched" | "no_matched_sources" | "unverified_format";
+  rejected_citations?: number;
+  model?: string | null;
 }
 
-export type ConnectionStatus = "connecting" | "connected" | "reconnecting" | "closed";
+export type ConnectionStatus = "connecting" | "connected" | "reconnecting" | "closed" | "completed" | "failed";
 
 export interface StreamEvent {
   type: string;
@@ -56,4 +60,7 @@ export interface StreamEvent {
   progress?: number;
   is_partial?: boolean;
   segment?: TranscriptSegment;
+  segments?: TranscriptSegment[];
+  message?: string;
+  replayed?: boolean;
 }

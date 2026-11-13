@@ -24,7 +24,7 @@ export function InsightsPanel({ insights, isLoading }: InsightsPanelProps) {
       <div>
         <h4>Insights</h4>
         <p style={{ color: "var(--text-tertiary)", fontSize: 14, textAlign: "center", padding: "2rem 0" }}>
-          Waiting for analysis to complete...
+          No recorded analysis is available for this view.
         </p>
       </div>
     );
@@ -61,9 +61,9 @@ export function InsightsPanel({ insights, isLoading }: InsightsPanelProps) {
             {score}
           </div>
           <div>
-            <div style={{ fontWeight: 600, fontSize: 14 }}>Call Score</div>
+            <div style={{ fontWeight: 600, fontSize: 14 }}>Recorded call score</div>
             <div style={{ fontSize: 13, color: "var(--text-tertiary)" }}>
-              {score >= 70 ? "Strong performance" : score >= 40 ? "Room for improvement" : "Needs attention"}
+              Generated guidance. Review it against the transcript.
             </div>
           </div>
         </div>

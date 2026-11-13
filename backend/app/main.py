@@ -88,18 +88,28 @@ async def upload_call(
 @app.websocket("/calls/{call_id}/stream")
 async def stream_call(call_id: str, websocket: WebSocket) -> None:
     await websocket.accept()
-    since_seq = int(websocket.query_params.get("since_seq", "0"))
+    try:
+        since_seq = max(0, int(websocket.query_params.get("since_seq", "0")))
+    except ValueError:
+        await websocket.send_json({"type": "error", "message": "Invalid review cursor"})
+        await websocket.close()
+        return
     state = get_state(call_id)
     if not state:
         await websocket.send_json({"type": "error", "message": "Unknown call_id"})
         await websocket.close()
         return
+    from app.services.review_replay import existing_review_events
+
+    replay = existing_review_events(state)
+    if replay is not None:
+        for event in replay:
+            await websocket.send_json(event)
+        await websocket.close()
+        return
     if since_seq > 0:
         for past_event in get_events_since(call_id, since_seq):
             await websocket.send_json(past_event)
-        if state.get("status") == "completed":
-            await websocket.close()
-            return
 
     upload_candidates = list(Path(settings.upload_dir).glob(f"{call_id}_*"))
     if not upload_candidates:
@@ -108,6 +118,9 @@ async def stream_call(call_id: str, websocket: WebSocket) -> None:
         return
 
     processing_event = {"type": "status", "status": "processing", "progress": 1}
+    # Record the attempt before the first yield/model call. Cross-process
+    # ownership still needs a worker lease; reopening a recorded attempt is held.
+    set_state(call_id, {"status": "processing", "progress": 1, "segments": []})
     seq = append_event(call_id, processing_event)
     processing_event["seq"] = seq
     await websocket.send_json(processing_event)

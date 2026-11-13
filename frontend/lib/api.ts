@@ -14,7 +14,7 @@ export async function uploadCall(file: File): Promise<{ call_id: string }> {
 
 export async function fetchCalls(): Promise<Call[]> {
   const res = await fetch(`${API}/calls`, { cache: "no-store" });
-  if (!res.ok) return [];
+  if (!res.ok) throw new Error("The recording library could not be loaded.");
   return res.json();
 }
 
@@ -37,6 +37,15 @@ export async function askQuestion(callId: string, question: string): Promise<QAR
 export function streamCall(callId: string, onEvent: (event: StreamEvent) => void, sinceSeq = 0): WebSocket {
   const wsBase = API.replace("http://", "ws://").replace("https://", "wss://");
   const ws = new WebSocket(`${wsBase}/calls/${callId}/stream?since_seq=${sinceSeq}`);
-  ws.onmessage = (e) => onEvent(JSON.parse(e.data));
+  ws.onmessage = (e) => {
+    try {
+      const event: unknown = JSON.parse(e.data);
+      if (!event || typeof event !== "object" || !("type" in event) || typeof event.type !== "string") throw new Error("Invalid event");
+      onEvent(event as StreamEvent);
+    } catch {
+      onEvent({ type: "error", message: "An invalid stream event was received. No further processing was requested." });
+      ws.close();
+    }
+  };
   return ws;
 }

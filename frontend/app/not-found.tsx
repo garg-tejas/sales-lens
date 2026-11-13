@@ -20,7 +20,7 @@ export default function NotFound() {
         </div>
         <h1 style={{ marginBottom: 8 }}>Page not found</h1>
         <p style={{ color: "var(--text-secondary)", fontSize: 14, marginBottom: 24 }}>
-          The page you're looking for doesn't exist or has been moved.
+          The page you&apos;re looking for doesn&apos;t exist or has been moved.
         </p>
         <Link href="/" className="btn">
           Go Home

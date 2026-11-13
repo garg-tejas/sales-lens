@@ -23,6 +23,7 @@ dependencies = [
   "uvicorn[standard]>=0.32.0",
   "faiss-cpu>=1.9.0",
   "onnxruntime-gpu>=1.24.4",
+  "certifi>=2026.10.19",
 ]
 
 [build-system]
@@ -50,3 +51,6 @@ torch = [
 name = "pytorch-cu130"
 url = "https://download.pytorch.org/whl/cu130"
 explicit = true
+
+[tool.uv]
+required-version = ">=0.13.4"

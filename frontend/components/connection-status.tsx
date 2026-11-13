@@ -5,10 +5,12 @@ interface ConnectionStatusProps {
 }
 
 const statusConfig: Record<ConnectionStatusType, { label: string; color: string; bgColor: string }> = {
-  connected: { label: "Live", color: "#15803d", bgColor: "#22c55e" },
+  connected: { label: "Stream connected", color: "#15803d", bgColor: "#22c55e" },
   connecting: { label: "Connecting", color: "#b45309", bgColor: "#f59e0b" },
   reconnecting: { label: "Reconnecting", color: "#b45309", bgColor: "#f59e0b" },
-  closed: { label: "Disconnected", color: "#dc2626", bgColor: "#ef4444" },
+  closed: { label: "Stream closed", color: "#4e606b", bgColor: "#667681" },
+  completed: { label: "Review ready", color: "#345b46", bgColor: "#4b725f" },
+  failed: { label: "Review needs attention", color: "#a24d43", bgColor: "#a24d43" },
 };
 
 export function ConnectionStatus({ status }: ConnectionStatusProps) {

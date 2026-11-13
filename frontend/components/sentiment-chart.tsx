@@ -5,13 +5,11 @@ interface SentimentChartProps {
   data: SentimentPoint[];
 }
 
-function formatTimestamp(ts: string): string {
-  try {
-    const date = new Date(ts);
-    return date.toLocaleTimeString([], { hour: "2-digit", minute: "2-digit" });
-  } catch {
-    return ts;
-  }
+function formatTimestamp(ts: string | number): string {
+  const seconds = typeof ts === "string" && !ts.trim() ? NaN : Number(ts);
+  if (!Number.isFinite(seconds) || seconds < 0) return "—";
+  const whole = Math.floor(seconds);
+  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 }
 
 function CustomTooltip({ active, payload }: any) {
@@ -44,7 +42,7 @@ export function SentimentChartComponent({ data }: SentimentChartProps) {
       <div>
         <h4>Sentiment Timeline</h4>
         <p style={{ color: "var(--text-tertiary)", fontSize: 14, textAlign: "center", padding: "2rem 0" }}>
-          No sentiment data available yet.
+          No sentiment data recorded.
         </p>
       </div>
     );
@@ -53,6 +51,7 @@ export function SentimentChartComponent({ data }: SentimentChartProps) {
   return (
     <div>
       <h4>Sentiment Timeline</h4>
+      <p className="transcript-notice">TextBlob polarity on recorded transcript segments, not a measure of speaker intent.</p>
       <div style={{ height: 220 }}>
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart data={data}>
