@@ -1,16 +1,26 @@
 from __future__ import annotations
 
 import logging
-from collections.abc import Generator
+from collections.abc import Callable
+from dataclasses import dataclass
 from typing import Any
-
-import torch
 
 from app.config import settings
 from app.services.intelligence import identify_roles
 from app.services.models import get_diarization, get_whisper
 
 logger = logging.getLogger("saleslens.transcription")
+
+SAMPLE_RATE = 16_000
+
+
+@dataclass
+class Transcription:
+    segments: list[dict]
+    language: str
+    duration: float
+    # "pyannote" when speakers were separated, otherwise why they were not.
+    diarization: str
 
 
 def _merge_turns(
@@ -40,6 +50,18 @@ def _normalize_speaker_bounds() -> tuple[int, int]:
 
 
 def _collect_turns(diarization: Any) -> list[tuple[float, float, str]]:
+    """Read speaker turns from any pyannote output.
+
+    pyannote.audio 4 wraps its annotations in a DiarizeOutput. Its "exclusive"
+    annotation has one speaker at a time, which is what word alignment needs.
+    pyannote.audio 3 returned the annotation itself.
+    """
+    for attribute in ("exclusive_speaker_diarization", "speaker_diarization"):
+        annotation = getattr(diarization, attribute, None)
+        if annotation is not None:
+            diarization = annotation
+            break
+
     turns = []
     for turn, _, speaker in diarization.itertracks(yield_label=True):
         turns.append((float(turn.start), float(turn.end), str(speaker)))
@@ -211,25 +233,30 @@ def _emit_diarization_metrics(
     )
 
 
-def apply_diarization(audio_path: str, segments: list[dict]) -> list[dict]:
+def apply_diarization(audio: Any, segments: list[dict]) -> tuple[list[dict], str]:
+    """Label segments by speaker. Returns the segments and the diarization status."""
+    if not segments:
+        return segments, "no_speech"
     pipeline = get_diarization()
     if pipeline is None:
-        return segments
+        return segments, "unavailable"
+
+    import torch
 
     min_speakers, max_speakers = _normalize_speaker_bounds()
     try:
+        # Decoded samples skip pyannote's own file decoder and its codec requirements.
         diarization = pipeline(
-            audio_path,
+            {"waveform": torch.from_numpy(audio).unsqueeze(0), "sample_rate": SAMPLE_RATE},
             min_speakers=min_speakers,
             max_speakers=max_speakers,
         )
+        raw_turns = _collect_turns(diarization)
     except Exception:
-        logger.exception("Diarization failed - falling back to heuristic")
-        return segments
-
-    raw_turns = _collect_turns(diarization)
+        logger.exception("Diarization failed, keeping the transcript without speakers")
+        return segments, "failed"
     if not raw_turns:
-        return segments
+        return segments, "no_turns"
 
     turns = _merge_turns(raw_turns, gap=settings.diarization_merge_gap_sec)
 
@@ -256,78 +283,77 @@ def apply_diarization(audio_path: str, segments: list[dict]) -> list[dict]:
 
     diarized_segments = _apply_role_mapping(diarized_segments, turns)
     _emit_diarization_metrics(diarized_segments, turns)
-    return diarized_segments
+    return diarized_segments, "pyannote"
 
 
-def transcribe_segments(audio_path: str) -> tuple[list[dict], str]:
-    model = get_whisper()
-
-    with torch.inference_mode():
-        segments_raw, info = model.transcribe(
-            audio_path,
-            vad_filter=settings.whisper_vad_filter,
-            language=None,
-            beam_size=settings.whisper_beam_size,
-            initial_prompt=settings.whisper_initial_prompt,
-            word_timestamps=settings.diarization_enable_word_level,
-        )
-
-        out = []
-        for seg in segments_raw:
-            text = seg.text.strip()
-            if text:
-                words = []
-                for w in (getattr(seg, "words", None) or []):
-                    token = str(getattr(w, "word", "") or "")
-                    if not token.strip():
-                        continue
-                    start = float(getattr(w, "start", seg.start))
-                    end = float(getattr(w, "end", seg.end))
-                    words.append(
-                        {
-                            "text": token,
-                            "start_time": start,
-                            "end_time": end,
-                        }
-                    )
-                out.append(
-                    {
-                        "speaker": "Speaker",
-                        "text": text,
-                        "start_time": float(seg.start),
-                        "end_time": float(seg.end),
-                        "words": words,
-                    }
-                )
-
-    out = apply_diarization(audio_path, out)
-    for seg in out:
-        seg.pop("words", None)
-    return out, getattr(info, "language", "auto")
-
-
-def stream_segments(segments: list[dict]) -> Generator[dict, None, None]:
-    total = max(len(segments), 1)
-    for idx, segment in enumerate(segments, start=1):
-        words = segment["text"].split()
-        rolling = []
-        for w in words:
-            rolling.append(w)
-            partial_text = " ".join(rolling)
-            yield {
-                "type": "transcript_segment",
-                "is_partial": True,
-                "progress": int(((idx - 1) / total) * 100),
-                "segment": {
-                    "speaker": segment["speaker"],
-                    "text": partial_text,
-                    "start_time": segment["start_time"],
-                    "end_time": segment["end_time"],
-                },
-            }
-        yield {
-            "type": "transcript_segment",
-            "is_partial": False,
-            "progress": int((idx / total) * 100),
-            "segment": segment,
+def _segment_words(segment: Any) -> list[dict]:
+    return [
+        {
+            "text": word.word,
+            "start_time": float(word.start),
+            "end_time": float(word.end),
         }
+        for word in (getattr(segment, "words", None) or [])
+        if (word.word or "").strip()
+    ]
+
+
+def transcribe_segments(
+    audio_path: str,
+    on_segment: Callable[[int, dict, float], None] | None = None,
+    on_diarization: Callable[[], None] | None = None,
+) -> Transcription:
+    """Transcribe, then separate speakers.
+
+    Whisper decodes lazily, so ``on_segment(index, segment, duration)`` fires
+    while the rest of the recording is still being transcribed. Speakers are
+    only known after the diarization pass.
+    """
+    from faster_whisper import decode_audio
+
+    audio = decode_audio(audio_path, sampling_rate=SAMPLE_RATE)
+    duration = len(audio) / SAMPLE_RATE
+
+    raw_segments, info = get_whisper().transcribe(
+        audio,
+        vad_filter=settings.whisper_vad_filter,
+        language=None,
+        beam_size=settings.whisper_beam_size,
+        initial_prompt=settings.whisper_initial_prompt,
+        word_timestamps=settings.diarization_enable_word_level,
+    )
+
+    segments: list[dict] = []
+    for raw in raw_segments:
+        text = raw.text.strip()
+        if not text:
+            continue
+        segment = {
+            "speaker": "Speaker",
+            "text": text,
+            "start_time": float(raw.start),
+            "end_time": float(raw.end),
+            "words": _segment_words(raw),
+        }
+        segments.append(segment)
+        if on_segment:
+            on_segment(len(segments) - 1, segment, duration)
+
+    if on_diarization:
+        on_diarization()
+    segments, diarization = apply_diarization(audio, segments)
+    cleaned = [
+        {
+            "speaker": segment["speaker"],
+            "text": segment["text"],
+            "start_time": max(0.0, segment["start_time"]),
+            "end_time": max(0.0, segment["start_time"], segment["end_time"]),
+        }
+        for segment in sorted(segments, key=lambda item: item["start_time"])
+    ]
+    return Transcription(
+        segments=cleaned,
+        language=getattr(info, "language", None) or "auto",
+        duration=duration,
+        diarization=diarization,
+    )

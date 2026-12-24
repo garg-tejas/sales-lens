@@ -53,6 +53,30 @@ class TranscriptEvidenceTests(unittest.TestCase):
             with self.assertRaises(ValueError):
                 chunk_segments([{"text": "test", "start_time": times[0], "end_time": times[1]}])
 
+    def test_speaker_changes_are_labelled_and_quotes_resolve_to_their_segments(self):
+        chunks = chunk_segments([
+            {"speaker": "Agent", "text": "Shall we  review pricing?", "start_time": 0, "end_time": 3},
+            {"speaker": "Agent", "text": "It takes a minute.", "start_time": 3, "end_time": 5},
+            {"speaker": "Customer", "text": "Yes, it is above our budget.", "start_time": 6, "end_time": 9},
+        ])
+        self.assertEqual(chunks[0]["text"], "Agent: Shall we review pricing? It takes a minute.\nCustomer: Yes, it is above our budget.")
+        chunk = {**chunks[0], "chunk_id": "chunk-0"}
+
+        def cite(quote):
+            return parse_answer_evidence(self.response([{"chunk_id": "chunk-0", "quote": quote}]), [chunk])["citations"][0]
+
+        inside = cite("it is above our\n budget")
+        self.assertEqual((inside["start_time"], inside["end_time"], inside["speaker"]), (6, 9, "Customer"))
+        across = cite("It takes a minute. Customer: Yes")
+        self.assertEqual((across["start_time"], across["end_time"], across["speaker"]), (3, 9, "Agent, Customer"))
+
+    def test_chunks_stay_within_budget_with_speaker_labels(self):
+        segments = [{"speaker": "AB"[i % 2], "text": "word " * 5, "start_time": i, "end_time": i + 1} for i in range(40)]
+        chunks = chunk_segments(segments, 100)
+        self.assertTrue(all(len(chunk["text"]) <= 100 for chunk in chunks))
+        self.assertEqual(sum(len(chunk["spans"]) for chunk in chunks), 40)
+        self.assertTrue(all(chunk["text"][span["start"]:span["end"]] == "word word word word word" for chunk in chunks for span in chunk["spans"]))
+
 
 if __name__ == "__main__":
     unittest.main()

@@ -1,7 +1,11 @@
 from __future__ import annotations
 
+import logging
+
 from app.services.intelligence import run_intelligence
-from app.services.rag import build_or_load_index, chunk_transcript
+from app.services.rag import build_or_load_index, searchable_chunks
+
+logger = logging.getLogger("saleslens.orchestrator")
 
 
 class CallProcessingGraph:
@@ -15,25 +19,32 @@ class CallProcessingGraph:
             "sentiment": [],
             "actions": [],
             "score": {},
-            "summary": "",
-            "key_topics": [],
             "index_ready": False,
         }
 
     def insights_node(self) -> None:
         result = run_intelligence(self.state["segments"])
-        self.state["objections"] = result.get("objections", [])
-        self.state["sentiment"] = result.get("sentiment_timeline", [])
-        self.state["actions"] = result.get("action_items", [])
-        score = result.get("call_score", {})
-        score["summary"] = result.get("summary", "")
-        score["key_topics"] = result.get("key_topics", [])
-        self.state["score"] = score
+        self.state["objections"] = result["objections"]
+        self.state["sentiment"] = result["sentiment_timeline"]
+        self.state["actions"] = result["action_items"]
+        # The insights table has no columns for these, so they travel with the score.
+        self.state["score"] = {
+            **result["call_score"],
+            "summary": result["summary"],
+            "key_topics": result["key_topics"],
+            "metrics": result["metrics"],
+            "analysis_source": result["analysis_source"],
+        }
 
     def rag_index_node(self) -> None:
-        chunks = chunk_transcript(self.state["segments"])
-        build_or_load_index(self.state["call_id"], chunks)
-        self.state["index_ready"] = True
+        try:
+            chunks = searchable_chunks(self.state["segments"])
+            if chunks:
+                build_or_load_index(self.state["call_id"], chunks)
+            self.state["index_ready"] = True
+        except Exception:
+            # The index is a cache. The first question rebuilds it.
+            logger.exception("Could not build the index for call %s", self.state["call_id"])
 
     def run(self) -> dict:
         self.insights_node()

@@ -1,5 +1,5 @@
-from logging.config import fileConfig
 import sys
+from logging.config import fileConfig
 from pathlib import Path
 
 from alembic import context
@@ -8,10 +8,13 @@ from sqlalchemy import engine_from_config, pool
 # Ensure backend root is importable when Alembic runs as a script.
 sys.path.append(str(Path(__file__).resolve().parents[1]))
 
+from app import models  # noqa: F401  (registers the tables on Base.metadata)
+from app.config import settings
 from app.db import Base
-from app.models import Call, Insight, Transcript
 
 config = context.config
+# DATABASE_URL is the single source of truth; "%" is special to configparser.
+config.set_main_option("sqlalchemy.url", settings.database_url.replace("%", "%%"))
 
 if config.config_file_name is not None:
     fileConfig(config.config_file_name)

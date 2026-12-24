@@ -1,7 +1,7 @@
 import uuid
-from datetime import datetime
+from datetime import UTC, datetime
 
-from pydantic import BaseModel
+from pydantic import BaseModel, ConfigDict, Field, field_serializer
 
 
 class UploadResponse(BaseModel):
@@ -10,26 +10,25 @@ class UploadResponse(BaseModel):
 
 
 class QueryRequest(BaseModel):
-    question: str
+    question: str = Field(min_length=1, max_length=1000)
 
 
-class TranscriptOut(BaseModel):
-    speaker: str
-    text: str
-    start_time: float
-    end_time: float
-
-
-class InsightOut(BaseModel):
-    objections: list[dict]
-    action_items: list[dict]
-    sentiment_timeline: list[dict]
-    call_score: dict
+class TicketResponse(BaseModel):
+    ticket: str
+    expires_in: int
 
 
 class CallOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
     id: uuid.UUID
     filename: str
     language: str
     duration: float
+    status: str
     created_at: datetime
+
+    @field_serializer("created_at")
+    def _as_utc(self, value: datetime) -> str:
+        """The column is naive UTC. Say so, or browsers read it as local time."""
+        return value.replace(tzinfo=UTC).isoformat()

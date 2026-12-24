@@ -5,8 +5,8 @@ Revises:
 Create Date: 2026-04-07
 """
 
-from alembic import op
 import sqlalchemy as sa
+from alembic import op
 from sqlalchemy.dialects import postgresql
 
 # revision identifiers, used by Alembic.

@@ -1,4 +1,7 @@
-from pydantic_settings import BaseSettings, SettingsConfigDict
+from typing import Annotated
+
+from pydantic import field_validator
+from pydantic_settings import BaseSettings, NoDecode, SettingsConfigDict
 
 
 class Settings(BaseSettings):
@@ -39,6 +42,36 @@ class Settings(BaseSettings):
     transcript_chunk_size: int = 800
     use_llm_intelligence: bool = True
     max_gpu_memory_mb: int = 0
+
+    # Access control. An empty key leaves the API open, which is only allowed
+    # outside production (see app.security.check_production_settings).
+    api_key: str = ""
+    ticket_ttl_sec: int = 3600
+    allowed_origins: Annotated[list[str], NoDecode] = ["http://localhost:3000"]
+    redact_pii: bool = True
+    max_upload_mb: int = 200
+
+    # Processing jobs
+    preload_models: bool = True
+    max_concurrent_jobs: int = 1
+    job_lease_ttl_sec: int = 60
+    stream_poll_sec: float = 0.2
+
+    @field_validator("allowed_origins", mode="before")
+    @classmethod
+    def _split_origins(cls, value: object) -> object:
+        if isinstance(value, str):
+            return [origin.strip().rstrip("/") for origin in value.split(",") if origin.strip()]
+        return value
+
+    @field_validator("database_url")
+    @classmethod
+    def _use_psycopg3(cls, value: str) -> str:
+        """Hosted Postgres hands out postgres:// URLs; psycopg 3 needs its own scheme."""
+        for prefix in ("postgres://", "postgresql://"):
+            if value.startswith(prefix):
+                return "postgresql+psycopg://" + value[len(prefix) :]
+        return value
 
 
 settings = Settings()
