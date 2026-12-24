@@ -182,7 +182,7 @@ def _to_annotation(
     if timestamps is not None and timestamps_end is not None:
         if len(timestamps) != len(timestamps_end):
             raise ValueError("timestamps_start and timestamps_end length mismatch.")
-        pairs = [(float(s), float(e)) for s, e in zip(timestamps, timestamps_end)]
+        pairs = [(float(s), float(e)) for s, e in zip(timestamps, timestamps_end, strict=True)]
     elif timestamps is not None:
         # Backward-compatible mode: timestamps contains [start, end] pairs.
         for i, ts in enumerate(timestamps):
@@ -194,7 +194,7 @@ def _to_annotation(
         raise ValueError("timestamp entries and speakers length mismatch.")
 
     annotation = annotation_cls()
-    for (start, end), speaker in zip(pairs, speakers):
+    for (start, end), speaker in zip(pairs, speakers, strict=True):
         if end <= start:
             continue
         annotation[segment_cls(start, end)] = str(speaker)

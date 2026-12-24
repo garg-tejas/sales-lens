@@ -1,0 +1,277 @@
+{
+ "note": "Synthetic calls written and labelled by hand for this repository. No real customer data.",
+ "calls": [
+  {
+   "id": "crm_renewal",
+   "segments": [
+    {
+     "speaker": "Agent",
+     "text": "Thanks for joining. How has the team been using the dashboard?",
+     "start_time": 0.0,
+     "end_time": 4.4,
+     "label": null
+    },
+    {
+     "speaker": "Customer",
+     "text": "Mostly fine, people log in every morning.",
+     "start_time": 4.8,
+     "end_time": 7.6,
+     "label": null
+    },
+    {
+     "speaker": "Agent",
+     "text": "Great. The renewal price stays the same this year.",
+     "start_time": 8.0,
+     "end_time": 11.6,
+     "label": null
+    },
+    {
+     "speaker": "Customer",
+     "text": "To be frank, that is more than we planned to spend.",
+     "start_time": 12.0,
+     "end_time": 16.4,
+     "label": "objection"
+    },
+    {
+     "speaker": "Agent",
+     "text": "Understood. Which features matter most to you?",
+     "start_time": 16.8,
+     "end_time": 19.6,
+     "label": null
+    },
+    {
+     "speaker": "Customer",
+     "text": "Reporting. The rest we barely touch.",
+     "start_time": 20.0,
+     "end_time": 22.4,
+     "label": null
+    },
+    {
+     "speaker": "Agent",
+     "text": "I will put together a smaller plan and email it tomorrow.",
+     "start_time": 22.8,
+     "end_time": 27.2,
+     "label": "action_item"
+    },
+    {
+     "speaker": "Customer",
+     "text": "Okay, and I'll check the numbers with finance on Monday.",
+     "start_time": 27.6,
+     "end_time": 31.6,
+     "label": "action_item"
+    },
+    {
+     "speaker": "Agent",
+     "text": "Perfect, talk soon.",
+     "start_time": 32.0,
+     "end_time": 33.2,
+     "label": null
+    }
+   ]
+  },
+  {
+   "id": "security_review",
+   "segments": [
+    {
+     "speaker": "Agent",
+     "text": "Did the pilot go well for your analysts?",
+     "start_time": 0.0,
+     "end_time": 3.2,
+     "label": null
+    },
+    {
+     "speaker": "Customer",
+     "text": "They liked it, setup took ten minutes.",
+     "start_time": 3.6,
+     "end_time": 6.4,
+     "label": null
+    },
+    {
+     "speaker": "Customer",
+     "text": "But I am concerned about where our data is stored.",
+     "start_time": 6.8,
+     "end_time": 10.8,
+     "label": "objection"
+    },
+    {
+     "speaker": "Agent",
+     "text": "It stays in the region you choose, and we can sign a data agreement.",
+     "start_time": 11.2,
+     "end_time": 16.8,
+     "label": null
+    },
+    {
+     "speaker": "Customer",
+     "text": "Our legal team rejected a vendor over that last quarter.",
+     "start_time": 17.2,
+     "end_time": 21.2,
+     "label": "objection"
+    },
+    {
+     "speaker": "Agent",
+     "text": "Let me send you the audit report today.",
+     "start_time": 21.6,
+     "end_time": 24.8,
+     "label": "action_item"
+    },
+    {
+     "speaker": "Customer",
+     "text": "Please do. Who else would need to approve this?",
+     "start_time": 25.2,
+     "end_time": 28.8,
+     "label": null
+    },
+    {
+     "speaker": "Agent",
+     "text": "Usually the security lead and procurement.",
+     "start_time": 29.2,
+     "end_time": 31.6,
+     "label": null
+    },
+    {
+     "speaker": "Customer",
+     "text": "I'll invite both of them to the next call.",
+     "start_time": 32.0,
+     "end_time": 35.6,
+     "label": "action_item"
+    }
+   ]
+  },
+  {
+   "id": "competitor_switch",
+   "segments": [
+    {
+     "speaker": "Agent",
+     "text": "What made you look around for a new tool?",
+     "start_time": 0.0,
+     "end_time": 3.6,
+     "label": null
+    },
+    {
+     "speaker": "Customer",
+     "text": "Our support queue doubled since the spring.",
+     "start_time": 4.0,
+     "end_time": 6.8,
+     "label": null
+    },
+    {
+     "speaker": "Customer",
+     "text": "We already have a contract with a competitor until June.",
+     "start_time": 7.2,
+     "end_time": 11.2,
+     "label": "objection"
+    },
+    {
+     "speaker": "Agent",
+     "text": "Many teams run both for a month before moving.",
+     "start_time": 11.6,
+     "end_time": 15.2,
+     "label": null
+    },
+    {
+     "speaker": "Customer",
+     "text": "I'm not sure my boss would agree to that.",
+     "start_time": 15.6,
+     "end_time": 19.2,
+     "label": "objection"
+    },
+    {
+     "speaker": "Agent",
+     "text": "Could we show your boss a short demo?",
+     "start_time": 19.6,
+     "end_time": 22.8,
+     "label": null
+    },
+    {
+     "speaker": "Customer",
+     "text": "Sure, send me a calendar invite for Thursday.",
+     "start_time": 23.2,
+     "end_time": 26.4,
+     "label": "action_item"
+    },
+    {
+     "speaker": "Agent",
+     "text": "Later in the demo we can cover the migration.",
+     "start_time": 26.8,
+     "end_time": 30.4,
+     "label": null
+    },
+    {
+     "speaker": "Customer",
+     "text": "That sounds useful, thank you.",
+     "start_time": 30.8,
+     "end_time": 32.8,
+     "label": null
+    }
+   ]
+  },
+  {
+   "id": "early_discovery",
+   "segments": [
+    {
+     "speaker": "Agent",
+     "text": "Tell me about how you handle leads now.",
+     "start_time": 0.0,
+     "end_time": 3.2,
+     "label": null
+    },
+    {
+     "speaker": "Customer",
+     "text": "Spreadsheets, and a lot of copy and paste.",
+     "start_time": 3.6,
+     "end_time": 6.8,
+     "label": null
+    },
+    {
+     "speaker": "Agent",
+     "text": "How many leads arrive in a week?",
+     "start_time": 7.2,
+     "end_time": 10.0,
+     "label": null
+    },
+    {
+     "speaker": "Customer",
+     "text": "Around two hundred, and we lose track of some.",
+     "start_time": 10.4,
+     "end_time": 14.0,
+     "label": null
+    },
+    {
+     "speaker": "Agent",
+     "text": "Our product would remove that manual step.",
+     "start_time": 14.4,
+     "end_time": 17.2,
+     "label": null
+    },
+    {
+     "speaker": "Customer",
+     "text": "We tried automation before and nobody used it.",
+     "start_time": 17.6,
+     "end_time": 20.8,
+     "label": "objection"
+    },
+    {
+     "speaker": "Agent",
+     "text": "What went wrong that time?",
+     "start_time": 21.2,
+     "end_time": 23.2,
+     "label": null
+    },
+    {
+     "speaker": "Customer",
+     "text": "There was no training at all.",
+     "start_time": 23.6,
+     "end_time": 26.0,
+     "label": null
+    },
+    {
+     "speaker": "Agent",
+     "text": "We'll schedule two training sessions during onboarding.",
+     "start_time": 26.4,
+     "end_time": 29.2,
+     "label": "action_item"
+    }
+   ]
+  }
+ ]
+}

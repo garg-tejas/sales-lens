@@ -1,0 +1,64 @@
+{
+  "dataset": "QMSum test @ 83d7768c",
+  "questions": 244,
+  "chunks": 2535,
+  "chunk_size": 800,
+  "k": 5,
+  "embedding_model": "sentence-transformers/all-MiniLM-L6-v2",
+  "results": {
+    "dense": {
+      "hit": 0.8443,
+      "mrr": 0.6196,
+      "precision": 0.3344,
+      "turn_recall": 0.3657
+    },
+    "bm25": {
+      "hit": 0.8156,
+      "mrr": 0.6032,
+      "precision": 0.3311,
+      "turn_recall": 0.3726
+    },
+    "hybrid": {
+      "hit": 0.8648,
+      "mrr": 0.6491,
+      "precision": 0.3598,
+      "turn_recall": 0.3966
+    },
+    "dense + speakers": {
+      "hit": 0.832,
+      "mrr": 0.6221,
+      "precision": 0.3459,
+      "turn_recall": 0.3494
+    },
+    "bm25 + speakers": {
+      "hit": 0.8443,
+      "mrr": 0.6344,
+      "precision": 0.3557,
+      "turn_recall": 0.3671
+    },
+    "hybrid + speakers": {
+      "hit": 0.8811,
+      "mrr": 0.6704,
+      "precision": 0.3828,
+      "turn_recall": 0.39
+    }
+  },
+  "app_minus_baseline_95ci": {
+    "hit": [
+      -0.0082,
+      0.082
+    ],
+    "mrr": [
+      0.0048,
+      0.098
+    ],
+    "precision": [
+      0.0238,
+      0.0738
+    ],
+    "turn_recall": [
+      -0.0128,
+      0.0619
+    ]
+  }
+}
