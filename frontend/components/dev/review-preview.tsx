@@ -33,10 +33,36 @@ const insights: Insights =
         summary:
           "Synthetic example: a reporting workflow, a pricing question, and an agreed follow-up.",
         key_topics: ["reporting", "pricing"],
+        analysis_source: "synthetic fixture",
+        diarization: "pyannote",
+        call_score: {
+          total: 74,
+          breakdown: { rapport: 78, needs_discovery: 82, objection_handling: 60, next_steps: 76 },
+        },
+        metrics: {
+          speakers: {
+            Agent: { talk_share: 0.62, words_per_minute: 68, questions: 1, longest_monologue_sec: 16 },
+            Customer: { talk_share: 0.38, words_per_minute: 64, questions: 0, longest_monologue_sec: 15 },
+          },
+          speaker_turns: 3,
+          objection_heatmap: [0, 0, 1, 0, 0, 0, 0, 0, 0, 0],
+        },
+        objections: [
+          {
+            text: "The weekly report takes too long to compile.",
+            severity: "medium",
+            speaker: "Customer",
+            timestamp: 10,
+            grounded: true,
+          },
+        ],
         action_items: [
           {
             text: "Send pricing and a sample export.",
-            priority: "Recorded example",
+            priority: "high",
+            speaker: "Agent",
+            timestamp: 26,
+            grounded: true,
           },
         ],
         sentiment_timeline: [
@@ -55,6 +81,7 @@ const evidence: QAResponse =
         citations: [
           {
             chunk_id: "synthetic-source-1",
+            speaker: "Customer",
             quote: "Please send the pricing and a sample export.",
             start_time: 10,
             end_time: 25,
@@ -105,6 +132,7 @@ export function ReviewPreview() {
               ? segments.slice(0, 1)
               : segments
         }
+        stage={mode === "loading" ? "transcribing" : undefined}
         progress={mode === "loading" ? 30 : 100}
         connection={
           mode === "loading"

@@ -1,4 +1,4 @@
-import { Line, LineChart, ResponsiveContainer, XAxis, YAxis, Tooltip, Area, AreaChart } from "recharts";
+import { ResponsiveContainer, XAxis, YAxis, Tooltip, Area, AreaChart } from "recharts";
 import type { SentimentPoint } from "../lib/types";
 
 interface SentimentChartProps {
@@ -16,7 +16,7 @@ function CustomTooltip({ active, payload }: any) {
   if (active && payload && payload.length) {
     const data = payload[0].payload;
     const score = payload[0].value;
-    const sentiment = score > 0.3 ? "Positive" : score < -0.3 ? "Negative" : "Neutral";
+    const sentiment = data.label ?? "unlabelled";
     return (
       <div style={{
         background: "var(--surface)",

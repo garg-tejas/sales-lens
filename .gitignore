@@ -18,3 +18,5 @@ frontend/.env.local
 backend/.env
 storage/
 recordings/
+next-env.d.ts
+*.tsbuildinfo

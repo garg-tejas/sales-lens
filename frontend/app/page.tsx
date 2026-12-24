@@ -21,8 +21,8 @@ export default function HomePage() {
     try {
       const data = await uploadCall(file);
       router.push(`/calls/${data.call_id}`);
-    } catch {
-      setError("Failed to upload call. Please try again.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Failed to upload call. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -32,7 +32,7 @@ export default function HomePage() {
     e.preventDefault();
     setIsDragOver(false);
     const droppedFile = e.dataTransfer.files[0];
-    if (droppedFile && droppedFile.type.startsWith("audio/")) {
+    if (droppedFile && /\.(mp3|wav)$/i.test(droppedFile.name)) {
       setFile(droppedFile);
       setError("");
     } else {
@@ -50,7 +50,7 @@ export default function HomePage() {
     setIsDragOver(false);
   }, []);
 
-  const acceptedTypes = ".mp3,.wav,audio/*";
+  const acceptedTypes = ".mp3,.wav";
 
   return (
     <main className="container">

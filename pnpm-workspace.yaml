@@ -1,2 +1,5 @@
 packages:
   - "frontend"
+# Installs work without its build script: prebuilt binaries ship as optional dependencies.
+allowBuilds:
+  unrs-resolver: false

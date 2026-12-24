@@ -36,8 +36,8 @@ export function QAForm({
       const out = await askQuestion(callId, question);
       setAnswer(out.answer);
       setEvidence(out);
-    } catch {
-      setError("Failed to get an answer. Please try again.");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Failed to get an answer. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -57,6 +57,7 @@ export function QAForm({
           onChange={(e) => setQuestion(e.target.value)}
           placeholder="When did the customer mention pricing?"
           aria-label="Question about the recorded transcript"
+          maxLength={1000}
           disabled={loading || readOnly}
         />
         <button
@@ -129,7 +130,7 @@ export function QAForm({
             >
               <p style={{ fontSize: 12 }}>
                 {citation.start_time.toFixed(1)}–{citation.end_time.toFixed(1)}{" "}
-                seconds · transcript chunk
+                seconds{citation.speaker ? ` · ${citation.speaker}` : ""}
               </p>
               <p style={{ whiteSpace: "pre-wrap" }}>{citation.quote}</p>
               {onInspect ? (

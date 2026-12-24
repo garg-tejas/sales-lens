@@ -2,7 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { useParams } from "next/navigation";
-import { streamCall, fetchInsights } from "../../../lib/api";
+import { audioUrl, fetchInsights, fetchTicket, retryCall, streamCall } from "../../../lib/api";
 import { useSetConnection } from "../../../components/connection-context";
 import { RecordingReview } from "../../../components/recording-review";
 import type {
@@ -13,10 +13,17 @@ import type {
 
 export default function CallDashboard() {
   const params = useParams<{ id: string }>();
-  return <CallReviewSession key={params.id} callId={params.id} />;
+  const [attempt, setAttempt] = useState(0);
+  return (
+    <CallReviewSession
+      key={`${params.id}:${attempt}`}
+      callId={params.id}
+      onRestart={() => setAttempt((value) => value + 1)}
+    />
+  );
 }
 
-function CallReviewSession({ callId }: { callId: string }) {
+function CallReviewSession({ callId, onRestart }: { callId: string; onRestart: () => void }) {
   const [segments, setSegments] = useState<TranscriptSegment[]>([]);
   const [progress, setProgress] = useState(0);
   const [insights, setInsights] = useState<Insights | null>(null);
@@ -25,6 +32,11 @@ function CallReviewSession({ callId }: { callId: string }) {
   const [insightsLoading, setInsightsLoading] = useState(false);
   const [streamError, setStreamError] = useState<string | null>(null);
   const [replayed, setReplayed] = useState(false);
+  const [retryable, setRetryable] = useState(false);
+  const [stage, setStage] = useState("");
+  const [audio, setAudio] = useState<string>();
+  // Words arrive while Whisper decodes, before speakers are known.
+  const [liveLines, setLiveLines] = useState<string[]>([]);
   const setGlobalConnection = useSetConnection();
 
   useEffect(() => {
@@ -36,10 +48,28 @@ function CallReviewSession({ callId }: { callId: string }) {
     let closedByUnmount = false;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
 
-    const connect = (isRetry: boolean) => {
+    const fail = (message: string) => {
+      terminal = true;
+      setStreamError(message);
+      setConnection("failed");
+      setGlobalConnection("failed");
+    };
+
+    const connect = async (isRetry: boolean) => {
       setConnection(isRetry ? "reconnecting" : "connecting");
+      let ticket: string;
+      try {
+        ticket = await fetchTicket(callId);
+      } catch (cause) {
+        if (!closedByUnmount)
+          fail(cause instanceof Error ? cause.message : "This recording could not be opened.");
+        return;
+      }
+      if (closedByUnmount) return;
+      setAudio((current) => current ?? audioUrl(callId, ticket));
       ws = streamCall(
         callId,
+        ticket,
         async (event) => {
           if (closedByUnmount) return;
           if (typeof event.seq === "number") {
@@ -53,16 +83,22 @@ function CallReviewSession({ callId }: { callId: string }) {
             setReplayed(event.replayed === true);
           }
           if (event.type === "error") {
-            terminal = true;
-            setStreamError(
-              event.message || "The recording review could not be loaded.",
-            );
-            setConnection("failed");
-            setGlobalConnection("failed");
+            setRetryable(event.retryable === true);
+            fail(event.message || "The recording review could not be loaded.");
             return;
           }
           if (event.type === "status") {
             setProgress(event.progress || 0);
+            setStage(event.stage || "");
+          }
+          if (event.type === "transcript_word" && typeof event.segment_index === "number") {
+            const index = event.segment_index;
+            setProgress(event.progress || 0);
+            setLiveLines((lines) => {
+              const next = [...lines];
+              next[index] = (next[index] ?? "") + (event.word ?? "");
+              return next;
+            });
           }
           if (event.type === "transcript_segment" && event.segment) {
             setProgress(event.progress || 0);
@@ -117,12 +153,7 @@ function CallReviewSession({ callId }: { callId: string }) {
         if (closedByUnmount || terminal) return;
         retries += 1;
         if (retries > 5) {
-          terminal = true;
-          setStreamError(
-            "The stream closed repeatedly. Reopen this recording to try review again.",
-          );
-          setConnection("failed");
-          setGlobalConnection("failed");
+          fail("The stream closed repeatedly. Reopen this recording to try review again.");
           return;
         }
         setConnection("reconnecting");
@@ -141,6 +172,15 @@ function CallReviewSession({ callId }: { callId: string }) {
     };
   }, [callId, setGlobalConnection]);
 
+  async function retry() {
+    try {
+      await retryCall(callId);
+      onRestart();
+    } catch (cause) {
+      setStreamError(cause instanceof Error ? cause.message : "The recording could not be queued again.");
+    }
+  }
+
   return (
     <RecordingReview
       callId={callId}
@@ -151,6 +191,10 @@ function CallReviewSession({ callId }: { callId: string }) {
       insightsLoading={insightsLoading}
       streamError={streamError}
       replayed={replayed}
+      stage={stage}
+      liveLines={liveLines}
+      audioSrc={audio}
+      onRetry={retryable ? retry : undefined}
     />
   );
 }

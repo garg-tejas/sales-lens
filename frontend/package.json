@@ -9,7 +9,7 @@
     "lint": "eslint ."
   },
   "dependencies": {
-    "next": "16.4.3",
+    "next": "16.4.5",
     "react": "19.3.1",
     "react-dom": "19.3.1",
     "recharts": "^2.15.4"
@@ -19,7 +19,7 @@
     "@types/react": "19.3.0",
     "typescript": "^5.9.3",
     "eslint": "9.39.5",
-    "eslint-config-next": "16.4.3"
+    "eslint-config-next": "16.4.5"
   },
   "engines": {
     "node": "^22.23.4 || ^24.22.1 || >=26.12.1"

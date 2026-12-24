@@ -1,42 +1,92 @@
 const API = process.env.NEXT_PUBLIC_API_URL || "http://localhost:8000";
+const KEY_STORAGE = "saleslens.api-key";
+
+/** Fired when the API answers 401, so the access form can open. */
+export const LOCKED_EVENT = "saleslens:locked";
 
 import type { Call, Insights, QAResponse, StreamEvent } from "./types";
+
+export function saveApiKey(key: string): void {
+  // Session storage: the key is gone once the tab is closed.
+  sessionStorage.setItem(KEY_STORAGE, key);
+}
+
+async function request(path: string, init: RequestInit = {}): Promise<Response> {
+  const headers = new Headers(init.headers);
+  const key = sessionStorage.getItem(KEY_STORAGE);
+  if (key) headers.set("Authorization", `Bearer ${key}`);
+  const res = await fetch(`${API}${path}`, { cache: "no-store", ...init, headers });
+  if (res.status === 401) window.dispatchEvent(new Event(LOCKED_EVENT));
+  return res;
+}
+
+async function failure(res: Response, fallback: string): Promise<Error> {
+  const body: unknown = await res.json().catch(() => null);
+  const detail = body && typeof body === "object" && "detail" in body ? body.detail : null;
+  return new Error(typeof detail === "string" ? detail : fallback);
+}
 
 export async function uploadCall(file: File): Promise<{ call_id: string }> {
   const body = new FormData();
   body.append("file", file);
-  const res = await fetch(`${API}/calls/upload`, { method: "POST", body });
-  if (!res.ok) {
-    throw new Error("Upload failed");
-  }
+  const res = await request("/calls/upload", { method: "POST", body });
+  if (!res.ok) throw await failure(res, "Failed to upload call. Please try again.");
   return res.json();
 }
 
-export async function fetchCalls(): Promise<Call[]> {
-  const res = await fetch(`${API}/calls`, { cache: "no-store" });
+export async function fetchCalls(query = ""): Promise<Call[]> {
+  const res = await request(`/calls${query ? `?q=${encodeURIComponent(query)}` : ""}`);
   if (!res.ok) throw new Error("The recording library could not be loaded.");
   return res.json();
 }
 
+export async function deleteCall(callId: string): Promise<void> {
+  const res = await request(`/calls/${callId}`, { method: "DELETE" });
+  if (!res.ok) throw await failure(res, "The recording could not be deleted.");
+}
+
+export async function retryCall(callId: string): Promise<void> {
+  const res = await request(`/calls/${callId}/retry`, { method: "POST" });
+  if (!res.ok) throw await failure(res, "The recording could not be queued again.");
+}
+
 export async function fetchInsights(callId: string): Promise<Insights | null> {
-  const res = await fetch(`${API}/calls/${callId}/insights`, { cache: "no-store" });
+  const res = await request(`/calls/${callId}/insights`);
   if (!res.ok) return null;
   return res.json();
 }
 
 export async function askQuestion(callId: string, question: string): Promise<QAResponse> {
-  const res = await fetch(`${API}/calls/${callId}/query`, {
+  const res = await request(`/calls/${callId}/query`, {
     method: "POST",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify({ question }),
   });
-  if (!res.ok) throw new Error("Q&A failed");
+  if (!res.ok) throw await failure(res, "Failed to get an answer. Please try again.");
   return res.json();
 }
 
-export function streamCall(callId: string, onEvent: (event: StreamEvent) => void, sinceSeq = 0): WebSocket {
-  const wsBase = API.replace("http://", "ws://").replace("https://", "wss://");
-  const ws = new WebSocket(`${wsBase}/calls/${callId}/stream?since_seq=${sinceSeq}`);
+/** A short-lived credential: browsers cannot send headers with WebSockets or audio. */
+export async function fetchTicket(callId: string): Promise<string> {
+  const res = await request(`/calls/${callId}/ticket`, { method: "POST" });
+  if (!res.ok) throw await failure(res, "This recording could not be opened.");
+  return (await res.json()).ticket;
+}
+
+export function audioUrl(callId: string, ticket: string): string {
+  return `${API}/calls/${callId}/audio?ticket=${encodeURIComponent(ticket)}`;
+}
+
+export function streamCall(
+  callId: string,
+  ticket: string,
+  onEvent: (event: StreamEvent) => void,
+  sinceSeq = 0,
+): WebSocket {
+  const wsBase = API.replace(/^http/, "ws");
+  const ws = new WebSocket(
+    `${wsBase}/calls/${callId}/stream?since_seq=${sinceSeq}&ticket=${encodeURIComponent(ticket)}`,
+  );
   ws.onmessage = (e) => {
     try {
       const event: unknown = JSON.parse(e.data);

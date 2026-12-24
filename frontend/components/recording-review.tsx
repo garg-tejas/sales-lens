@@ -23,7 +23,18 @@ interface RecordingReviewProps {
   replayed?: boolean;
   readOnly?: boolean;
   initialEvidence?: QAResponse;
+  stage?: string;
+  liveLines?: string[];
+  audioSrc?: string;
+  onRetry?: () => void;
 }
+
+const STAGE_LABELS: Record<string, string> = {
+  queued: "Waiting for a free worker",
+  transcribing: "Transcribing",
+  diarizing: "Separating speakers",
+  analyzing: "Analyzing the conversation",
+};
 
 function elapsed(value: number): string {
   if (!Number.isFinite(value) || value < 0) return "—";
@@ -42,10 +53,18 @@ export function RecordingReview({
   replayed,
   readOnly,
   initialEvidence,
+  stage,
+  liveLines = [],
+  audioSrc,
+  onRetry,
 }: RecordingReviewProps) {
   const [query, setQuery] = useState("");
   const [selected, setSelected] = useState<number | null>(null);
   const [notice, setNotice] = useState("");
+  const [playing, setPlaying] = useState<number | null>(null);
+  // An object, so choosing the same segment twice seeks twice.
+  const [seek, setSeek] = useState<{ seconds: number } | null>(null);
+  const player = useRef<HTMLAudioElement>(null);
   const rows = useRef(new Map<number, HTMLLIElement>());
   const speakers = [...new Set(segments.map((segment) => segment.speaker))];
   const end = Math.max(
@@ -79,9 +98,14 @@ export function RecordingReview({
     row?.focus({ preventScroll: true });
   }, [selected, query]);
 
+  useEffect(() => {
+    if (seek && player.current) player.current.currentTime = seek.seconds;
+  }, [seek]);
+
   function select(index: number) {
     setQuery("");
     setSelected(index);
+    setSeek({ seconds: segments[index].start_time });
     setNotice(`Selected transcript segment ${index + 1}.`);
   }
 
@@ -98,6 +122,13 @@ export function RecordingReview({
     select(index);
   }
 
+  function followPlayback(seconds: number) {
+    const index = segments.findIndex(
+      (segment) => segment.start_time <= seconds && segment.end_time > seconds,
+    );
+    setPlaying(index < 0 ? null : index);
+  }
+
   return (
     <main id="main-content" className="container">
       <header className="review-header">
@@ -105,8 +136,8 @@ export function RecordingReview({
           <p className="eyebrow">Recording / source review</p>
           <h1>Read the conversation in context.</h1>
           <p className="muted">
-            Uploaded audio is transcribed before its processed segments arrive
-            here.
+            Words appear while the recording is transcribed. Speakers follow once
+            they have been separated.
           </p>
           <div className="review-meta">
             <span className="eyebrow">
@@ -127,13 +158,18 @@ export function RecordingReview({
       </header>
       {streamError ? (
         <p className="error-banner" role="alert">
-          {streamError}
+          {streamError}{" "}
+          {onRetry ? (
+            <button type="button" className="btn btn-secondary" onClick={onRetry}>
+              Retry processing
+            </button>
+          ) : null}
         </p>
       ) : null}
       {processing ? (
         <section className="review-progress" aria-label="Recording processing">
           <p className="eyebrow">
-            <span>Processing recording</span>
+            <span>{STAGE_LABELS[stage ?? ""] ?? "Processing recording"}</span>
             <span>{Math.round(progress)}%</span>
           </p>
           <progress
@@ -142,6 +178,11 @@ export function RecordingReview({
             aria-label="Recording processing progress"
             style={{ width: "100%" }}
           />
+          {!segments.length && liveLines.length ? (
+            <p className="transcript-text" data-testid="live-transcript">
+              {liveLines.slice(-3).join(" ")}
+            </p>
+          ) : null}
         </section>
       ) : null}
       <section
@@ -150,8 +191,23 @@ export function RecordingReview({
       >
         <div className="timeline-header">
           <p className="eyebrow">A map of the available transcript</p>
-          <p>Inspect a segment · audio playback is unavailable</p>
+          <p>
+            {audioSrc
+              ? "Select a segment to move the recording there"
+              : "Inspect a segment · audio playback is unavailable"}
+          </p>
         </div>
+        {audioSrc ? (
+          <audio
+            ref={player}
+            controls
+            preload="metadata"
+            src={audioSrc}
+            aria-label="Call recording"
+            style={{ width: "100%", marginBottom: 12 }}
+            onTimeUpdate={(event) => followPlayback(event.currentTarget.currentTime)}
+          />
+        ) : null}
         {!segments.length ? (
           <p className="timeline-empty">
             No transcript intervals are available yet.
@@ -243,7 +299,7 @@ export function RecordingReview({
                   else rows.current.delete(index);
                 }}
                 className="transcript-row"
-                data-selected={selected === index}
+                data-selected={selected === index || playing === index}
               >
                 <button
                   type="button"
@@ -270,7 +326,11 @@ export function RecordingReview({
         </section>
         <aside className="review-side" aria-label="Recorded analysis">
           <section className="card">
-            <InsightsPanel insights={insights} isLoading={insightsLoading} />
+            <InsightsPanel
+              insights={insights}
+              isLoading={insightsLoading}
+              onInspect={(timestamp) => inspect(timestamp, timestamp)}
+            />
           </section>
           <section className="card">
             <SentimentChartComponent

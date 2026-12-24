@@ -1,7 +1,11 @@
+"use client";
+
+import { useEffect, useState } from "react";
 import Link from "next/link";
-import { fetchCalls } from "../../lib/api";
+import { deleteCall, fetchCalls } from "../../lib/api";
 import type { Call } from "../../lib/types";
 import { EmptyState } from "../../components/empty-state";
+import CallsLoading from "./loading";
 
 function formatDate(dateStr: string): string {
   const date = new Date(dateStr);
@@ -14,14 +18,51 @@ function formatDate(dateStr: string): string {
   });
 }
 
-export default async function CallsPage() {
-  let calls: Call[] = [];
-  let loadFailed = false;
-  try {
-    calls = await fetchCalls();
-  } catch {
-    loadFailed = true;
+const SEARCH_DELAY_MS = 250;
+
+export default function CallsPage() {
+  const [calls, setCalls] = useState<Call[] | null>(null);
+  const [query, setQuery] = useState("");
+  const [loadFailed, setLoadFailed] = useState(false);
+  const [error, setError] = useState("");
+
+  useEffect(() => {
+    let current = true;
+    const timer = setTimeout(
+      () =>
+        fetchCalls(query.trim())
+          .then((rows) => {
+            if (!current) return;
+            setCalls(rows);
+            setLoadFailed(false);
+          })
+          .catch(() => {
+            if (!current) return;
+            setCalls([]);
+            setLoadFailed(true);
+          }),
+      query ? SEARCH_DELAY_MS : 0,
+    );
+    return () => {
+      current = false;
+      clearTimeout(timer);
+    };
+  }, [query]);
+
+  async function remove(call: Call) {
+    if (!window.confirm(`Delete ${call.filename}? This erases its audio, transcript and insights.`)) return;
+    setError("");
+    try {
+      await deleteCall(call.id);
+      setCalls((rows) => rows?.filter((row) => row.id !== call.id) ?? null);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "The recording could not be deleted.");
+    }
   }
+
+  if (calls === null) return <CallsLoading />;
+
+  const searching = query.trim() !== "";
 
   return (
     <main className="container">
@@ -29,8 +70,20 @@ export default async function CallsPage() {
         <div style={{ marginBottom: 24 }}>
           <h1>Past Calls</h1>
           <p style={{ color: "var(--text-secondary)", fontSize: 14, marginTop: 4 }}>
-            {loadFailed ? "Recording library unavailable" : calls.length === 0 ? "No calls analyzed yet" : `${calls.length} call${calls.length > 1 ? "s" : ""} analyzed`}
+            {loadFailed ? "Recording library unavailable" : searching ? `${calls.length} matching` : calls.length === 0 ? "No calls analyzed yet" : `${calls.length} call${calls.length > 1 ? "s" : ""}`}
           </p>
+          <label>
+            <span className="sr-only">Search filenames and transcripts</span>
+            <input
+              type="search"
+              className="input"
+              style={{ marginTop: 12 }}
+              placeholder="Search everything that was said…"
+              value={query}
+              onChange={(event) => setQuery(event.target.value)}
+            />
+          </label>
+          {error ? <p className="error-banner" role="alert" style={{ marginTop: 12 }}>{error}</p> : null}
         </div>
 
         {calls.length === 0 ? (
@@ -44,21 +97,23 @@ export default async function CallsPage() {
                   <line x1="8" y1="23" x2="16" y2="23" />
                 </svg>
               }
-              title={loadFailed ? "Could not load recordings" : "No calls yet"}
-              description={loadFailed ? "The service could not return your recording library. Refresh this page to try again; this does not mean your recordings are missing." : "Upload a recording to review its transcript and source-linked analysis."}
-              action={loadFailed ? undefined : { label: "Upload a Call", href: "/" }}
+              title={loadFailed ? "Could not load recordings" : searching ? "No matching calls" : "No calls yet"}
+              description={loadFailed ? "The service could not return your recording library. Refresh this page to try again; this does not mean your recordings are missing." : searching ? "No filename or transcript contains that text." : "Upload a recording to review its transcript and source-linked analysis."}
+              action={loadFailed || searching ? undefined : { label: "Upload a Call", href: "/" }}
             />
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             {calls.map((c, i) => (
+              <div key={c.id} style={{ display: "flex", gap: 8, alignItems: "center" }}>
               <Link
-                key={c.id}
                 href={`/calls/${c.id}`}
                 className="animate-fade-in"
                 style={{
                   animationDelay: `${i * 50}ms`,
                   display: "flex",
+                  flex: 1,
+                  minWidth: 0,
                   alignItems: "center",
                   justifyContent: "space-between",
                   padding: "1rem 1.25rem",
@@ -95,12 +150,17 @@ export default async function CallsPage() {
                   </div>
                 </div>
                 <div style={{ display: "flex", alignItems: "center", gap: 12, flexShrink: 0 }}>
+                  {c.status !== "completed" ? <span className="badge badge-warning">{c.status}</span> : null}
                   <span className="badge badge-neutral">{c.language}</span>
                   <svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="var(--text-tertiary)" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round">
                     <polyline points="9 18 15 12 9 6" />
                   </svg>
                 </div>
               </Link>
+              <button type="button" className="btn btn-secondary" aria-label={`Delete ${c.filename}`} onClick={() => remove(c)}>
+                Delete
+              </button>
+              </div>
             ))}
           </div>
         )}
