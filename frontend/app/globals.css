@@ -277,6 +277,10 @@ ul,ol {
 .skip-link:focus {
   transform:none
 }
+.drop-zone:focus-within {
+  outline:2px solid #587da5;
+  outline-offset:4px
+}
 
 .upload-layout {
   display:grid;

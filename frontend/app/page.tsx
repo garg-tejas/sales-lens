@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback, useRef } from "react";
+import { useState, useCallback } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { uploadCall } from "../lib/api";
@@ -11,7 +11,6 @@ export default function HomePage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [isDragOver, setIsDragOver] = useState(false);
-  const fileInputRef = useRef<HTMLInputElement>(null);
 
   async function onSubmit(e: React.FormEvent) {
     e.preventDefault();
@@ -67,12 +66,14 @@ export default function HomePage() {
         </p>
 
         <form onSubmit={onSubmit}>
-          <div
+          <label
+            className="drop-zone"
             onDrop={handleDrop}
             onDragOver={handleDragOver}
             onDragLeave={handleDragLeave}
-            onClick={() => fileInputRef.current?.click()}
             style={{
+              display: "block",
+              position: "relative",
               border: `2px dashed ${isDragOver ? "var(--accent)" : "var(--border)"}`,
               borderRadius: "var(--radius-lg)",
               padding: "2.5rem 1.5rem",
@@ -83,8 +84,8 @@ export default function HomePage() {
             }}
           >
             <input
-              ref={fileInputRef}
               type="file"
+              className="sr-only"
               accept={acceptedTypes}
               onChange={(e) => {
                 const selected = e.target.files?.[0] || null;
@@ -92,7 +93,6 @@ export default function HomePage() {
                 setError("");
               }}
               required
-              style={{ display: "none" }}
             />
 
             {file ? (
@@ -121,7 +121,7 @@ export default function HomePage() {
                 </div>
               </div>
             )}
-          </div>
+          </label>
 
           {error && (
             <div className="error-banner animate-fade-in" style={{ marginBottom: 16 }}>

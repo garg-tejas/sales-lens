@@ -10,7 +10,7 @@ export function ClientLayout({ children }: { children: ReactNode }) {
     <ConnectionProvider>
       <Header />
       <AccessGate />
-      {children}
+      <div id="main-content">{children}</div>
     </ConnectionProvider>
   );
 }
