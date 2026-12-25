@@ -139,7 +139,7 @@ uv sync --only-group ci    # no torch or model weights
 uv run --no-sync pytest
 ```
 
-105 backend tests cover the job lifecycle, access control, model contracts and evidence checks. CI runs them twice: on SQLite with an in-process Redis, and on PostgreSQL 16 with Redis 7 through the real migrations. See [`backend/tests`](backend/tests/README.md).
+105 backend tests cover the job lifecycle, access control, model contracts and evidence checks. CI runs them twice: on SQLite with an in-process Redis, and on PostgreSQL 16 with Redis 7 through the real migrations.
 
 ## Evaluation
 

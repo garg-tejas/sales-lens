@@ -20,3 +20,6 @@ storage/
 recordings/
 next-env.d.ts
 *.tsbuildinfo
+
+# written by `next dev`
+AGENTS.md
