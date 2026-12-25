@@ -2,16 +2,13 @@
 import math
 
 
-def existing_review_events(state: dict) -> list[dict] | None:
-    """Only a queued upload may start processing; other attempts never auto-restart.
+def existing_review_events(state: dict) -> list[dict]:
+    """Replay a finished review. Failed and interrupted attempts never auto-restart.
 
     This is a review/replay policy. The lease in redis_state decides which worker
     owns a running attempt; this only covers attempts without a live worker.
     """
-    status = state.get("status")
-    if status == "queued":
-        return None
-    if status != "completed":
+    if state.get("status") != "completed":
         return [{"type": "error", "message": "An existing processing attempt is recorded. No duplicate analysis was started. Return after completion; interrupted attempts need explicit recovery.", "retryable": True}]
 
     segments = state.get("segments")

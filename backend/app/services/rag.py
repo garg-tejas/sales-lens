@@ -29,17 +29,12 @@ QA_SYSTEM_PROMPT = (
 )
 
 
-def chunk_transcript(segments: list[dict], chunk_size: int | None = None) -> list[dict]:
-    max_len = chunk_size or settings.transcript_chunk_size
-    return chunk_segments(segments, max_len)
-
-
 def searchable_chunks(segments: list[dict]) -> list[dict]:
     """Chunks as the index and the LLM see them, with contact details masked.
 
     Masking comes first, so quotes are checked against the text the model saw.
     """
-    return chunk_transcript(redact_segments(segments))
+    return chunk_segments(redact_segments(segments), settings.transcript_chunk_size)
 
 
 def embed_texts(texts: list[str]) -> np.ndarray:

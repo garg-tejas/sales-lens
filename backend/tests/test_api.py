@@ -121,12 +121,11 @@ def test_every_call_endpoint_requires_the_key(client, locked):
 
 
 def test_ticket_opens_the_stream_of_one_call_only(client, locked):
-    headers = {**locked}
     ids = [
-        client.post("/calls/upload", files={"file": ("a.wav", WAV)}, headers=headers).json()["call_id"]
+        client.post("/calls/upload", files={"file": ("a.wav", WAV)}, headers=locked).json()["call_id"]
         for _ in range(2)
     ]
-    ticket = client.post(f"/calls/{ids[0]}/ticket", headers=headers).json()["ticket"]
+    ticket = client.post(f"/calls/{ids[0]}/ticket", headers=locked).json()["ticket"]
 
     with client.websocket_connect(f"/calls/{ids[0]}/stream?ticket={ticket}") as socket:
         assert socket.receive_json()["type"] == "status"

@@ -77,7 +77,6 @@ def _schema():
         command.upgrade(Config("alembic.ini"), "head")
     else:
         app_db.Base.metadata.create_all(app_db.engine)
-    yield
 
 
 @pytest.fixture(autouse=True)

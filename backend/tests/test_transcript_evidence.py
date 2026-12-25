@@ -48,11 +48,6 @@ class TranscriptEvidenceTests(unittest.TestCase):
             self.assertEqual(report["grounding_status"], "unverified_format")
             self.assertEqual(report["citations"], [])
 
-    def test_invalid_and_unordered_transcript_times_fail(self):
-        for times in ((3, 2), (float("nan"), 4), (True, 4), (-1, 3)):
-            with self.assertRaises(ValueError):
-                chunk_segments([{"text": "test", "start_time": times[0], "end_time": times[1]}])
-
     def test_speaker_changes_are_labelled_and_quotes_resolve_to_their_segments(self):
         chunks = chunk_segments([
             {"speaker": "Agent", "text": "Shall we  review pricing?", "start_time": 0, "end_time": 3},
@@ -76,7 +71,3 @@ class TranscriptEvidenceTests(unittest.TestCase):
         self.assertTrue(all(len(chunk["text"]) <= 100 for chunk in chunks))
         self.assertEqual(sum(len(chunk["spans"]) for chunk in chunks), 40)
         self.assertTrue(all(chunk["text"][span["start"]:span["end"]] == "word word word word word" for chunk in chunks for span in chunk["spans"]))
-
-
-if __name__ == "__main__":
-    unittest.main()

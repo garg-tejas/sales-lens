@@ -19,7 +19,7 @@ from app.db import SessionLocal
 from app.models import Call, Insight, Transcript
 from app.services import redis_state
 from app.services.models import clear_gpu_cache
-from app.services.orchestrator import CallProcessingGraph
+from app.services.orchestrator import analyze_call
 from app.services.transcription import Transcription, transcribe_segments
 from app.services.uploads import find_recording
 
@@ -134,7 +134,6 @@ class ProcessingJob:
             *(
                 {
                     "type": "transcript_segment",
-                    "is_partial": False,
                     "progress": 80 + int(10 * index / total),
                     "segment": segment,
                 }
@@ -143,7 +142,7 @@ class ProcessingJob:
         )
 
         self._stage("analyzing", 90)
-        result = CallProcessingGraph(segments=transcription.segments, call_id=self.key).run()
+        result = analyze_call(self.key, transcription.segments)
         self._save_insights(result, transcription)
 
         redis_state.set_state(
@@ -185,9 +184,17 @@ class ProcessingJob:
                 Insight(
                     call_id=self.call_id,
                     objections=result["objections"],
-                    action_items=result["actions"],
-                    sentiment_timeline=result["sentiment"],
-                    call_score={**result["score"], "diarization": transcription.diarization},
+                    action_items=result["action_items"],
+                    sentiment_timeline=result["sentiment_timeline"],
+                    # The table has no columns for the rest, so it travels with the score.
+                    call_score={
+                        **result["call_score"],
+                        "summary": result["summary"],
+                        "key_topics": result["key_topics"],
+                        "metrics": result["metrics"],
+                        "analysis_source": result["analysis_source"],
+                        "diarization": transcription.diarization,
+                    },
                 )
             )
             call.status = "completed"

@@ -127,7 +127,7 @@ def test_failure_is_reported_and_can_be_retried(client, upload, watch, monkeypat
 def test_retry_after_a_late_failure_does_not_duplicate_the_transcript(client, upload, watch, monkeypatch):
     call_id = upload()
     with monkeypatch.context() as patch:
-        patch.setattr(jobs, "CallProcessingGraph", lambda **_: 1 / 0)
+        patch.setattr(jobs, "analyze_call", lambda *_: 1 / 0)
         assert watch(call_id)[-1]["type"] == "error"
     wait_until(lambda: not redis_state.lease_is_held(call_id))
     client.post(f"/calls/{call_id}/retry")

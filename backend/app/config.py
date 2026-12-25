@@ -8,7 +8,6 @@ class Settings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
 
     app_env: str = "dev"
-    api_port: int = 8000
     database_url: str = (
         "postgresql+psycopg://postgres:postgres@localhost:5432/saleslens"
     )
@@ -36,12 +35,10 @@ class Settings(BaseSettings):
     diarization_debug_metrics: bool = True
     embedding_model: str = "sentence-transformers/all-MiniLM-L6-v2"
     embedding_device: str = "cuda"
-    embedding_dim: int = 384
     upload_dir: str = "./storage/uploads"
     index_dir: str = "./storage/indexes"
     transcript_chunk_size: int = 800
     use_llm_intelligence: bool = True
-    max_gpu_memory_mb: int = 0
 
     # Access control. An empty key leaves the API open, which is only allowed
     # outside production (see app.security.check_production_settings).

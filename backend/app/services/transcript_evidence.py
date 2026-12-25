@@ -1,5 +1,4 @@
 """Pure transcript chunking/source checks; no embedding, speech, or LLM imports."""
-import math
 
 from app.services.llm_json import parse_json_object
 
@@ -18,16 +17,9 @@ def chunk_segments(segments, max_len=1200):
     if not isinstance(max_len, int) or isinstance(max_len, bool) or max_len <= 0:
         raise ValueError("Chunk size must be a positive integer")
     chunks, current = [], None
-    previous_start = -1.0
     for segment in segments:
-        text = segment.get("text")
-        left, right = segment.get("start_time"), segment.get("end_time")
-        if not isinstance(text, str):
-            raise ValueError("Transcript text must be a string")
-        if any(not isinstance(value, (int, float)) or isinstance(value, bool) or not math.isfinite(value) for value in (left, right)) or not 0 <= left <= right or left < previous_start:
-            raise ValueError("Transcript timestamps must be finite, nonnegative, and ordered")
-        previous_start = left
-        text = _collapse(text)
+        text = _collapse(segment["text"])
+        left, right = segment["start_time"], segment["end_time"]
         if not text:
             continue
         speaker = segment.get("speaker") or ""

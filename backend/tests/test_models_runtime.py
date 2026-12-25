@@ -96,7 +96,7 @@ def test_a_lone_speaker_is_not_assumed_to_be_the_agent(whisper, monkeypatch):
     assert len(intelligence.detect_objections(result.segments)) == 1
 
 
-def test_plain_annotations_still_work():
+def test_plain_annotations_from_legacy_pipelines_are_read():
     assert transcription._collect_turns(Annotation((0, 1, "A"))) == [(0.0, 1.0, "A")]
 
 

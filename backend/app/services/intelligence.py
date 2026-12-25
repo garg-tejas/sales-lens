@@ -231,11 +231,6 @@ def compute_call_score(
             "objection_load": round(objection_score / 30 * 100),
             "next_steps": round(action_score / 30 * 100),
         },
-        "reasoning": {
-            "talk_listen_ratio": ratio,
-            "objection_impact": len(objections),
-            "next_steps_clarity": len(actions),
-        },
     }
 
 

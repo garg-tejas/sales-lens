@@ -62,8 +62,7 @@ def find_recording(call_id: uuid.UUID) -> Path | None:
         path = directory / f"{call_id}{suffix}"
         if path.is_file():
             return path
-    # Uploads from before 0.3 are stored as "<id>_<original name>".
-    return next(iter(sorted(directory.glob(f"{call_id}_*"))), None)
+    return None
 
 
 class UploadSizeLimit:

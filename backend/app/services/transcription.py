@@ -28,9 +28,6 @@ def _merge_turns(
     turns: list[tuple[float, float, str]],
     gap: float,
 ) -> list[tuple[float, float, str]]:
-    if not turns:
-        return []
-
     turns.sort(key=lambda t: t[0])
     merged = [turns[0]]
 
@@ -53,18 +50,13 @@ def _normalize_speaker_bounds() -> tuple[int, int]:
 def _collect_turns(diarization: Any) -> list[tuple[float, float, str]]:
     """Read speaker turns from any pyannote output.
 
-    pyannote.audio 4 wraps its annotations in a DiarizeOutput. Its "exclusive"
-    annotation has one speaker at a time, which is what word alignment needs.
-    pyannote.audio 3 returned the annotation itself.
+    A DiarizeOutput holds several annotations. The "exclusive" one has one speaker
+    at a time, which is what word alignment needs. A pipeline configured with
+    legacy=True returns the annotation itself.
     """
-    for attribute in ("exclusive_speaker_diarization", "speaker_diarization"):
-        annotation = getattr(diarization, attribute, None)
-        if annotation is not None:
-            diarization = annotation
-            break
-
+    annotation = getattr(diarization, "exclusive_speaker_diarization", diarization)
     turns = []
-    for turn, _, speaker in diarization.itertracks(yield_label=True):
+    for turn, _, speaker in annotation.itertracks(yield_label=True):
         turns.append((float(turn.start), float(turn.end), str(speaker)))
     return turns
 
@@ -75,12 +67,9 @@ def _overlap_duration(a_start: float, a_end: float, b_start: float, b_end: float
 
 def _nearest_label(
     start: float, end: float, turns: list[tuple[float, float, str]]
-) -> str | None:
-    if not turns:
-        return None
-
+) -> str:
     midpoint = (start + end) / 2.0
-    best_label = None
+    best_label = turns[0][2]
     best_distance = float("inf")
     for t_start, t_end, label in turns:
         if t_start <= midpoint <= t_end:
@@ -97,10 +86,7 @@ def _assign_label_for_span(
     end: float,
     turns: list[tuple[float, float, str]],
     min_overlap_ratio: float,
-) -> tuple[str | None, float]:
-    if not turns:
-        return None, 0.0
-
+) -> str:
     duration = max(0.001, end - start)
     best_label = None
     best_overlap = 0.0
@@ -110,75 +96,30 @@ def _assign_label_for_span(
             best_overlap = ov
             best_label = label
 
-    overlap_ratio = best_overlap / duration
-    if best_label is not None and overlap_ratio >= min_overlap_ratio:
-        return best_label, overlap_ratio
-
-    return _nearest_label(start, end, turns), overlap_ratio
+    if best_label is not None and best_overlap / duration >= min_overlap_ratio:
+        return best_label
+    return _nearest_label(start, end, turns)
 
 
 def _speakerize_with_words(
     segment: dict,
     turns: list[tuple[float, float, str]],
 ) -> list[dict]:
-    words = segment.get("words") or []
-    if not words:
-        return []
-
-    chunks = []
-    current_label: str | None = None
-    current_tokens: list[str] = []
-    chunk_start = 0.0
-    chunk_end = 0.0
-
-    for word in words:
-        w_start = float(word["start_time"])
-        w_end = float(word["end_time"])
-        token = str(word["text"])
-        label, _ = _assign_label_for_span(w_start, w_end, turns, min_overlap_ratio=0.0)
-        label = label or "Speaker"
-
-        if current_label is None:
-            current_label = label
-            chunk_start = w_start
-            chunk_end = w_end
-            current_tokens = [token]
-            continue
-
-        if label == current_label:
-            current_tokens.append(token)
-            chunk_end = w_end
-            continue
-
-        text = "".join(current_tokens).strip()
-        if text:
+    """Split a segment wherever the speaker changes between two words."""
+    chunks: list[dict] = []
+    for word in segment["words"]:
+        start, end = word["start_time"], word["end_time"]
+        label = _assign_label_for_span(start, end, turns, min_overlap_ratio=0.0)
+        if chunks and chunks[-1]["speaker"] == label:
+            chunks[-1]["text"] += word["text"]
+            chunks[-1]["end_time"] = end
+        else:
             chunks.append(
-                {
-                    "speaker": current_label,
-                    "text": text,
-                    "start_time": chunk_start,
-                    "end_time": chunk_end,
-                }
+                {"speaker": label, "text": word["text"], "start_time": start, "end_time": end}
             )
-
-        current_label = label
-        chunk_start = w_start
-        chunk_end = w_end
-        current_tokens = [token]
-
-    if current_label is not None and current_tokens:
-        text = "".join(current_tokens).strip()
-        if text:
-            chunks.append(
-                {
-                    "speaker": current_label,
-                    "text": text,
-                    "start_time": chunk_start,
-                    "end_time": chunk_end,
-                }
-            )
-
-    return chunks
+    for chunk in chunks:
+        chunk["text"] = chunk["text"].strip()
+    return [chunk for chunk in chunks if chunk["text"]]
 
 
 def _name_speakers(segments: list[dict]) -> str:
@@ -204,7 +145,6 @@ def _emit_diarization_metrics(
         return
 
     speakers = sorted(set(label for _, _, label in turns))
-    unassigned = sum(1 for s in segments if str(s.get("speaker", "")).startswith("Speaker"))
     switches = 0
     prev = None
     for s in segments:
@@ -215,10 +155,9 @@ def _emit_diarization_metrics(
 
     total = max(1, len(segments))
     logger.info(
-        "Diarization metrics: speakers=%d segments=%d unassigned_ratio=%.3f switch_rate=%.3f",
+        "Diarization metrics: speakers=%d segments=%d switch_rate=%.3f",
         len(speakers),
         len(segments),
-        unassigned / total,
         switches / total,
     )
 
@@ -256,7 +195,7 @@ def apply_diarization(audio: Any, segments: list[dict]) -> tuple[list[dict], str
             diarized_segments.extend(_speakerize_with_words(seg, turns))
             continue
 
-        label, _ = _assign_label_for_span(
+        label = _assign_label_for_span(
             float(seg["start_time"]),
             float(seg["end_time"]),
             turns,
@@ -264,7 +203,7 @@ def apply_diarization(audio: Any, segments: list[dict]) -> tuple[list[dict], str
         )
         diarized_segments.append(
             {
-                "speaker": label or seg.get("speaker", "Speaker"),
+                "speaker": label,
                 "text": seg["text"],
                 "start_time": float(seg["start_time"]),
                 "end_time": float(seg["end_time"]),

@@ -26,8 +26,7 @@ class ReviewReplayTests(unittest.TestCase):
         self.assertEqual(existing_review_events({"status": "completed", "segments": []})[0]["segments"], [])
         self.assertEqual(existing_review_events({"status": "completed"})[0]["type"], "error")
 
-    def test_only_queued_uploads_are_eligible_to_start_processing(self):
-        self.assertIsNone(existing_review_events({"status": "queued"}))
+    def test_unfinished_attempts_are_reported_and_not_restarted(self):
         for status in ["processing", "failed", "interrupted", None]:
             with self.subTest(status=status):
                 events = existing_review_events({"status": status})
@@ -49,7 +48,3 @@ class ReviewReplayTests(unittest.TestCase):
         before = copy.deepcopy(state)
         existing_review_events(state)
         self.assertEqual(state, before)
-
-
-if __name__ == "__main__":
-    unittest.main()

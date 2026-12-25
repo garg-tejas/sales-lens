@@ -119,7 +119,3 @@ def clear_gpu_cache() -> None:
 
     if torch.cuda.is_available():
         torch.cuda.empty_cache()
-        logger.debug(
-            "GPU cache cleared. Allocated: %.1f MB",
-            torch.cuda.memory_allocated() / 1024**2,
-        )
