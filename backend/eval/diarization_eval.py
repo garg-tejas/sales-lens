@@ -4,12 +4,21 @@ import argparse
 import csv
 import json
 import os
+import sys
 import time
-from dataclasses import dataclass
+from dataclasses import asdict, dataclass
 from pathlib import Path
 from typing import Any
 
-from dotenv import load_dotenv
+import torch
+from datasets import load_dataset
+from pyannote.audio import Model, Pipeline
+from pyannote.audio.pipelines import SpeakerDiarization
+from pyannote.core import Annotation, Segment, Timeline
+from pyannote.metrics.diarization import DiarizationErrorRate, JaccardErrorRate
+from tqdm import tqdm
+
+sys.path.append(str(Path(__file__).resolve().parents[1]))
 
 from app.config import settings
 
@@ -113,57 +122,20 @@ def _parse_args() -> argparse.Namespace:
     return parser.parse_args()
 
 
-def _load_runtime_modules() -> dict[str, Any]:
-    try:
-        import numpy as np
-        import torch
-        from datasets import load_dataset
-        from pyannote.audio import Model, Pipeline
-        from pyannote.audio.pipelines import SpeakerDiarization
-        from pyannote.core import Annotation, Segment, Timeline
-        from pyannote.metrics.diarization import DiarizationErrorRate, JaccardErrorRate
-        from tqdm import tqdm
-    except Exception as exc:
-        raise RuntimeError(
-            "Missing evaluation dependencies. Install backend dev deps first:\n"
-            "  uv sync --group dev\n"
-            f"Original import error: {exc}"
-        ) from exc
-
-    return {
-        "np": np,
-        "torch": torch,
-        "load_dataset": load_dataset,
-        "Model": Model,
-        "Pipeline": Pipeline,
-        "SpeakerDiarization": SpeakerDiarization,
-        "Annotation": Annotation,
-        "Segment": Segment,
-        "Timeline": Timeline,
-        "DiarizationErrorRate": DiarizationErrorRate,
-        "JaccardErrorRate": JaccardErrorRate,
-        "tqdm": tqdm,
-    }
-
-
-def _select_device(torch_mod: Any, requested: str) -> str:
-    if requested == "cpu":
-        return "cpu"
-    if requested == "cuda":
-        if torch_mod.cuda.is_available():
-            return "cuda"
+def _select_device(requested: str) -> str:
+    if requested == "cuda" and not torch.cuda.is_available():
         raise RuntimeError("Requested CUDA but torch.cuda.is_available() is false.")
-    return "cuda" if torch_mod.cuda.is_available() else "cpu"
+    if requested == "auto":
+        return "cuda" if torch.cuda.is_available() else "cpu"
+    return requested
 
 
 def _to_annotation(
     row: dict,
-    annotation_cls: Any,
-    segment_cls: Any,
     timestamps_key: str,
     timestamps_end_key: str,
     speakers_key: str,
-) -> Any:
+) -> Annotation:
     speakers = row.get(speakers_key)
     timestamps = row.get(timestamps_key)
     timestamps_end = row.get(timestamps_end_key)
@@ -184,7 +156,7 @@ def _to_annotation(
             raise ValueError("timestamps_start and timestamps_end length mismatch.")
         pairs = [(float(s), float(e)) for s, e in zip(timestamps, timestamps_end, strict=True)]
     elif timestamps is not None:
-        # Backward-compatible mode: timestamps contains [start, end] pairs.
+        # One column of [start, end] pairs.
         for i, ts in enumerate(timestamps):
             if not isinstance(ts, (list, tuple)) or len(ts) != 2:
                 raise ValueError(f"Invalid timestamp pair at index={i}: {ts}")
@@ -193,67 +165,37 @@ def _to_annotation(
     if len(pairs) != len(speakers):
         raise ValueError("timestamp entries and speakers length mismatch.")
 
-    annotation = annotation_cls()
+    annotation = Annotation()
     for (start, end), speaker in zip(pairs, speakers, strict=True):
         if end <= start:
             continue
-        annotation[segment_cls(start, end)] = str(speaker)
+        annotation[Segment(start, end)] = str(speaker)
     return annotation
 
 
-def _build_pipeline(
-    modules: dict[str, Any],
-    model_id: str,
-    hf_token: str,
-    device: str,
-) -> tuple[Any | None, str]:
-    Pipeline = modules["Pipeline"]
-    Model = modules["Model"]
-    SpeakerDiarization = modules["SpeakerDiarization"]
-    torch_mod = modules["torch"]
+def _build_pipeline(model_id: str, hf_token: str, device: str) -> tuple[Any | None, str]:
+    token = hf_token or None
+    try:
+        pipeline = Pipeline.from_pretrained(model_id, token=token)
+        pipeline.to(torch.device(device))
+        return pipeline, "pipeline"
+    except Exception as exc:
+        pipeline_error = exc
 
-    is_pipeline_repo = "speaker-diarization-" in model_id
-    auth_attempts = []
-    if hf_token:
-        if is_pipeline_repo:
-            # Try both auth styles for compatibility across pyannote/huggingface-hub versions.
-            auth_attempts.append({"token": hf_token})
-            auth_attempts.append({"use_auth_token": hf_token})
-        else:
-            auth_attempts.append({"token": hf_token})
-            auth_attempts.append({"use_auth_token": hf_token})
-    else:
-        auth_attempts.append({})
+    # A pipeline repository holds no segmentation model. Trying one anyway would
+    # replace the real error with a misleading 404.
+    if "speaker-diarization-" in model_id:
+        return None, f"unloadable ({pipeline_error})"
 
-    last_exc: Exception | None = None
-
-    for auth_kwargs in auth_attempts:
-        try:
-            pipeline = Pipeline.from_pretrained(model_id, **auth_kwargs)
-            pipeline.to(torch_mod.device(device))
-            return pipeline, "pipeline"
-        except Exception as exc:
-            last_exc = exc
-
-    # For speaker-diarization pipelines, do not fall back to Model.from_pretrained
-    # since these repos are pipeline repos and fallback creates misleading 404 errors.
-    if is_pipeline_repo:
-        return None, f"unloadable ({last_exc})"
-
-    for auth_kwargs in auth_attempts:
-        try:
-            segmentation = Model.from_pretrained(model_id, **auth_kwargs)
-            pipeline = SpeakerDiarization(segmentation=segmentation)
-            pipeline.to(torch_mod.device(device))
-            return pipeline, "segmentation"
-        except Exception as exc:
-            last_exc = exc
-
-    return None, f"unloadable ({last_exc})"
+    try:
+        pipeline = SpeakerDiarization(segmentation=Model.from_pretrained(model_id, token=token))
+        pipeline.to(torch.device(device))
+        return pipeline, "segmentation"
+    except Exception as exc:
+        return None, f"unloadable (as a pipeline: {pipeline_error}; as a segmentation model: {exc})"
 
 
 def _run_model_eval(
-    modules: dict[str, Any],
     dataset: Any,
     model_id: str,
     hf_token: str,
@@ -264,31 +206,7 @@ def _run_model_eval(
     speakers_key: str,
     num_speakers: int,
 ) -> tuple[EvalResult, list[dict[str, Any]]]:
-    tqdm = modules["tqdm"]
-    torch_mod = modules["torch"]
-    Annotation = modules["Annotation"]
-    Segment = modules["Segment"]
-    Timeline = modules["Timeline"]
-    DiarizationErrorRate = modules["DiarizationErrorRate"]
-    JaccardErrorRate = modules["JaccardErrorRate"]
-
-    def _to_annotation_hypothesis(output: Any) -> Any:
-        # pyannote community pipelines may return DiarizeOutput wrappers.
-        if hasattr(output, "get_timeline"):
-            return output
-        if hasattr(output, "speaker_diarization"):
-            ann = output.speaker_diarization
-            if hasattr(ann, "get_timeline"):
-                return ann
-        if hasattr(output, "diarization"):
-            ann = output.diarization
-            if hasattr(ann, "get_timeline"):
-                return ann
-        raise TypeError(
-            f"Unsupported diarization output type for metrics: {type(output).__name__}"
-        )
-
-    pipeline, load_mode = _build_pipeline(modules, model_id, hf_token, device)
+    pipeline, load_mode = _build_pipeline(model_id, hf_token, device)
     if pipeline is None:
         return (
             EvalResult(
@@ -315,27 +233,26 @@ def _run_model_eval(
             audio = row.get(audio_key)
             if not audio:
                 raise ValueError(f"Missing audio column '{audio_key}'.")
-            waveform = torch_mod.tensor(audio["array"], dtype=torch_mod.float32).unsqueeze(0)
+            waveform = torch.tensor(audio["array"], dtype=torch.float32).unsqueeze(0)
             sample_rate = int(audio["sampling_rate"])
             clip_duration_sec = float(waveform.shape[1]) / float(sample_rate)
             uem = Timeline([Segment(0.0, clip_duration_sec)])
 
             reference = _to_annotation(
                 row,
-                annotation_cls=Annotation,
-                segment_cls=Segment,
                 timestamps_key=timestamps_key,
                 timestamps_end_key=timestamps_end_key,
                 speakers_key=speakers_key,
             )
 
             t0 = time.perf_counter()
-            hypothesis_raw = pipeline(
+            output = pipeline(
                 {"waveform": waveform, "sample_rate": sample_rate},
                 min_speakers=num_speakers,
                 max_speakers=num_speakers,
             )
-            hypothesis = _to_annotation_hypothesis(hypothesis_raw)
+            # Legacy pipelines return the annotation itself instead of a DiarizeOutput.
+            hypothesis = getattr(output, "speaker_diarization", output)
             t1 = time.perf_counter()
 
             der_metric = DiarizationErrorRate(collar=0.0, skip_overlap=False)
@@ -439,31 +356,15 @@ def _write_results_csv(path: Path, rows: list[EvalResult]) -> None:
 def _write_results_json(path: Path, aggregate: list[EvalResult], per_clip: list[dict[str, Any]]) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     payload = {
-        "aggregate": [
-            {
-                "model_id": r.model_id,
-                "status": r.status,
-                "clips": r.clips,
-                "failures": r.failures,
-                "avg_der": r.avg_der,
-                "avg_jer": r.avg_jer,
-                "avg_infer_seconds": r.avg_infer_seconds,
-                "notes": r.notes,
-            }
-            for r in aggregate
-        ],
+        "aggregate": [asdict(result) for result in aggregate],
         "per_clip": per_clip,
     }
     path.write_text(json.dumps(payload, indent=2), encoding="utf-8")
 
 
 def main() -> None:
-    load_dotenv()
     args = _parse_args()
-    modules = _load_runtime_modules()
-    load_dataset = modules["load_dataset"]
-
-    device = _select_device(modules["torch"], args.device)
+    device = _select_device(args.device)
     models = args.model if args.model else DEFAULT_MODELS
     hf_token = args.hf_token or settings.hf_token
     if hf_token:
@@ -474,37 +375,20 @@ def main() -> None:
     print(f"Models: {len(models)}")
     print(f"HF token present: {'yes' if bool(hf_token) else 'no'}")
 
-    # Load dataset dict first so we can validate split names across datasets.
-    ds_dict = load_dataset(
-        args.dataset,
-        args.dataset_config,
-        token=hf_token or None,
-    )
-    available_splits = list(ds_dict.keys())
-    chosen_split = args.split
-    if chosen_split not in ds_dict:
-        if "data" in ds_dict:
-            print(
-                f'Warning: split "{chosen_split}" not found. '
-                f'Falling back to "data". Available: {available_splits}'
-            )
-            chosen_split = "data"
-        else:
-            raise ValueError(
-                f'Unknown split "{chosen_split}". Available splits: {available_splits}'
-            )
+    # Load every split first, so an unknown name can be answered with the valid ones.
+    ds_dict = load_dataset(args.dataset, args.dataset_config, token=hf_token or None)
+    if args.split not in ds_dict:
+        raise ValueError(f'Unknown split "{args.split}". Available splits: {list(ds_dict)}')
 
-    dataset = ds_dict[chosen_split]
+    dataset = ds_dict[args.split]
     if args.max_samples and args.max_samples > 0:
         dataset = dataset.select(range(min(args.max_samples, len(dataset))))
-    print(f"Using split: {chosen_split}")
     print(f"Clips to evaluate: {len(dataset)}")
 
     aggregate: list[EvalResult] = []
     per_clip: list[dict[str, Any]] = []
     for model_id in models:
         result, details = _run_model_eval(
-            modules=modules,
             dataset=dataset,
             model_id=model_id,
             hf_token=hf_token,
