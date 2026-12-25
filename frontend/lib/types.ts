@@ -61,14 +61,13 @@ export interface Insights {
 }
 
 export interface SentimentPoint {
-  timestamp: string | number;
+  timestamp: number;
   score: number;
   label?: string;
 }
 
 export interface QAResponse {
   answer: string;
-  sources?: string[];
   citations?: { chunk_id: string; quote: string; speaker?: string | null; start_time: number; end_time: number }[];
   grounding_status?: "source_matched" | "no_matched_sources" | "unverified_format";
   rejected_citations?: number;
@@ -81,7 +80,6 @@ export interface StreamEvent {
   type: string;
   seq?: number;
   progress?: number;
-  is_partial?: boolean;
   segment?: TranscriptSegment;
   segments?: TranscriptSegment[];
   message?: string;

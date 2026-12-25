@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, useCallback } from "react";
+import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { uploadCall } from "../lib/api";
@@ -27,7 +27,7 @@ export default function HomePage() {
     }
   }
 
-  const handleDrop = useCallback((e: React.DragEvent) => {
+  function handleDrop(e: React.DragEvent) {
     e.preventDefault();
     setIsDragOver(false);
     const droppedFile = e.dataTransfer.files[0];
@@ -37,23 +37,21 @@ export default function HomePage() {
     } else {
       setError("Please drop an audio file (.mp3, .wav).");
     }
-  }, []);
+  }
 
-  const handleDragOver = useCallback((e: React.DragEvent) => {
+  function handleDragOver(e: React.DragEvent) {
     e.preventDefault();
     setIsDragOver(true);
-  }, []);
+  }
 
-  const handleDragLeave = useCallback((e: React.DragEvent) => {
+  function handleDragLeave(e: React.DragEvent) {
     e.preventDefault();
     setIsDragOver(false);
-  }, []);
-
-  const acceptedTypes = ".mp3,.wav";
+  }
 
   return (
     <main className="container">
-      <div className="animate-fade-in-up" style={{
+      <div style={{
         maxWidth: 520,
         margin: "4rem auto 0",
         textAlign: "center",
@@ -86,7 +84,7 @@ export default function HomePage() {
             <input
               type="file"
               className="sr-only"
-              accept={acceptedTypes}
+              accept=".mp3,.wav"
               onChange={(e) => {
                 const selected = e.target.files?.[0] || null;
                 setFile(selected);
@@ -124,7 +122,7 @@ export default function HomePage() {
           </label>
 
           {error && (
-            <div className="error-banner animate-fade-in" style={{ marginBottom: 16 }}>
+            <div className="error-banner" style={{ marginBottom: 16 }}>
               {error}
             </div>
           )}

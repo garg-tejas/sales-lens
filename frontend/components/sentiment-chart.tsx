@@ -1,15 +1,9 @@
 import { ResponsiveContainer, XAxis, YAxis, Tooltip, Area, AreaChart } from "recharts";
+import { elapsed } from "../lib/time";
 import type { SentimentPoint } from "../lib/types";
 
 interface SentimentChartProps {
   data: SentimentPoint[];
-}
-
-function formatTimestamp(ts: string | number): string {
-  const seconds = typeof ts === "string" && !ts.trim() ? NaN : Number(ts);
-  if (!Number.isFinite(seconds) || seconds < 0) return "—";
-  const whole = Math.floor(seconds);
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
 }
 
 function CustomTooltip({ active, payload }: any) {
@@ -26,7 +20,7 @@ function CustomTooltip({ active, payload }: any) {
         boxShadow: "var(--shadow-md)",
         fontSize: 13,
       }}>
-        <div style={{ fontWeight: 600, marginBottom: 2 }}>{formatTimestamp(data.timestamp)}</div>
+        <div style={{ fontWeight: 600, marginBottom: 2 }}>{elapsed(data.timestamp)}</div>
         <div style={{ color: score > 0 ? "var(--success)" : score < 0 ? "var(--danger)" : "var(--text-secondary)" }}>
           Score: {score.toFixed(2)} ({sentiment})
         </div>
@@ -63,7 +57,7 @@ export function SentimentChartComponent({ data }: SentimentChartProps) {
             </defs>
             <XAxis
               dataKey="timestamp"
-              tickFormatter={formatTimestamp}
+              tickFormatter={elapsed}
               tick={{ fontSize: 11, fill: "var(--text-tertiary)" }}
               axisLine={{ stroke: "var(--border)" }}
               tickLine={false}

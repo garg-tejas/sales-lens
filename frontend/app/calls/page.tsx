@@ -86,7 +86,7 @@ export default function CallsPage() {
 
   return (
     <main className="container">
-      <div className="animate-fade-in-up">
+      <div>
         <div style={{ marginBottom: 24 }}>
           <h1>Past Calls</h1>
           <p style={{ color: "var(--text-secondary)", fontSize: 14, marginTop: 4 }}>
@@ -124,13 +124,11 @@ export default function CallsPage() {
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
-            {calls.map((c, i) => (
+            {calls.map((c) => (
               <div key={c.id} style={{ display: "flex", gap: 8, alignItems: "center" }}>
               <Link
                 href={`/calls/${c.id}`}
-                className="animate-fade-in"
                 style={{
-                  animationDelay: `${i * 50}ms`,
                   display: "flex",
                   flex: 1,
                   minWidth: 0,

@@ -1,5 +1,5 @@
 interface LoadingSkeletonProps {
-  variant?: "text" | "card" | "list" | "chart";
+  variant?: "text" | "list" | "chart";
   count?: number;
 }
 
@@ -16,20 +16,6 @@ export function LoadingSkeleton({ variant = "text", count = 1 }: LoadingSkeleton
               width: i === count - 1 ? "60%" : "100%",
             }}
           />
-        ))}
-      </div>
-    );
-  }
-
-  if (variant === "card") {
-    return (
-      <div style={{ display: "flex", flexDirection: "column", gap: 12 }}>
-        {Array.from({ length: count }).map((_, i) => (
-          <div key={i} className="card" style={{ padding: 20 }}>
-            <div className="skeleton" style={{ height: 20, width: "40%", marginBottom: 12 }} />
-            <div className="skeleton" style={{ height: 14, width: "100%", marginBottom: 8 }} />
-            <div className="skeleton" style={{ height: 14, width: "75%" }} />
-          </div>
         ))}
       </div>
     );
@@ -59,14 +45,10 @@ export function LoadingSkeleton({ variant = "text", count = 1 }: LoadingSkeleton
     );
   }
 
-  if (variant === "chart") {
-    return (
-      <div className="card" style={{ height: 260 }}>
-        <div className="skeleton" style={{ height: 16, width: "30%", marginBottom: 16 }} />
-        <div className="skeleton" style={{ height: "70%", width: "100%" }} />
-      </div>
-    );
-  }
-
-  return null;
+  return (
+    <div className="card" style={{ height: 260 }}>
+      <div className="skeleton" style={{ height: 16, width: "30%", marginBottom: 16 }} />
+      <div className="skeleton" style={{ height: "70%", width: "100%" }} />
+    </div>
+  );
 }

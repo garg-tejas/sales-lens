@@ -1,3 +1,4 @@
+import { elapsed } from "../lib/time";
 import type { ActionItem, ConversationMetrics, Insights, Objection } from "../lib/types";
 
 interface InsightsPanelProps {
@@ -11,11 +12,6 @@ const LEVEL_BADGES: Record<string, string> = {
   medium: "badge-warning",
   low: "badge-neutral",
 };
-
-function clock(seconds: number): string {
-  const whole = Math.floor(seconds);
-  return `${Math.floor(whole / 60)}:${String(whole % 60).padStart(2, "0")}`;
-}
 
 function EvidenceItem({
   item,
@@ -47,10 +43,10 @@ function EvidenceItem({
           <button
             type="button"
             className="transcript-time"
-            aria-label={`Go to ${clock(timestamp)} in the transcript`}
+            aria-label={`Go to ${elapsed(timestamp)} in the transcript`}
             onClick={() => onInspect?.(timestamp)}
           >
-            {clock(timestamp)}
+            {elapsed(timestamp)}
           </button>
         ) : null}
         {item.grounded === false ? (
@@ -80,7 +76,7 @@ function ConversationStats({ metrics }: { metrics: ConversationMetrics }) {
           </div>
           <span style={{ color: "var(--text-tertiary)" }}>
             {stats.questions} questions · {stats.words_per_minute} words/min · longest monologue{" "}
-            {clock(stats.longest_monologue_sec)}
+            {elapsed(stats.longest_monologue_sec)}
           </span>
         </div>
       ))}

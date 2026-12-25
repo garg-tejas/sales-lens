@@ -1,6 +1,6 @@
 "use client";
 
-import { createContext, useContext, useState, useCallback, type ReactNode } from "react";
+import { createContext, useContext, useState, type ReactNode } from "react";
 import type { ConnectionStatus as ConnectionStatusType } from "../lib/types";
 
 interface ConnectionContextValue {
@@ -27,9 +27,5 @@ export function useConnection() {
 }
 
 export function useSetConnection() {
-  const { setStatus } = useContext(ConnectionContext);
-  return useCallback(
-    (s: ConnectionStatusType | null) => setStatus(s),
-    [setStatus]
-  );
+  return useContext(ConnectionContext).setStatus;
 }

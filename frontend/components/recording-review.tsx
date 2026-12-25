@@ -5,6 +5,7 @@ import { ConnectionStatus } from "./connection-status";
 import { InsightsPanel } from "./insights-panel";
 import { SentimentChartComponent } from "./sentiment-chart";
 import { QAForm } from "./qa-form";
+import { elapsed } from "../lib/time";
 import type {
   ConnectionStatus as ReviewStatus,
   Insights,
@@ -36,12 +37,6 @@ const STAGE_LABELS: Record<string, string> = {
   diarizing: "Separating speakers",
   analyzing: "Analyzing the conversation",
 };
-
-function elapsed(value: number): string {
-  if (!Number.isFinite(value) || value < 0) return "—";
-  const seconds = Math.floor(value);
-  return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-}
 
 export function RecordingReview({
   callId,

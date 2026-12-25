@@ -18,7 +18,6 @@ export function QAForm({
   onInspect,
 }: QAFormProps) {
   const [question, setQuestion] = useState("");
-  const [answer, setAnswer] = useState(initialEvidence?.answer || "");
   const [evidence, setEvidence] = useState<QAResponse | null>(
     initialEvidence || null,
   );
@@ -30,12 +29,9 @@ export function QAForm({
     if (readOnly || loading || !question.trim()) return;
     setLoading(true);
     setError("");
-    setAnswer("");
     setEvidence(null);
     try {
-      const out = await askQuestion(callId, question);
-      setAnswer(out.answer);
-      setEvidence(out);
+      setEvidence(await askQuestion(callId, question));
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "Failed to get an answer. Please try again.");
     } finally {
@@ -49,7 +45,6 @@ export function QAForm({
       <form
         onSubmit={onAsk}
         className="qa-form-row"
-        style={{ display: "flex", gap: 8 }}
       >
         <input
           className="input"
@@ -94,9 +89,8 @@ export function QAForm({
         </div>
       )}
 
-      {answer && (
+      {evidence?.answer && (
         <div
-          className="animate-fade-in"
           style={{
             marginTop: 12,
             padding: "0.875rem 1rem",
@@ -108,18 +102,18 @@ export function QAForm({
             borderLeft: "3px solid var(--accent)",
           }}
         >
-          {answer}
+          {evidence.answer}
           <p style={{ marginTop: 12, fontSize: 12 }}>
-            {evidence?.grounding_status === "source_matched"
+            {evidence.grounding_status === "source_matched"
               ? "These passages match retrieved transcript text. Review whether they support the answer."
               : "No source passages were matched for this answer. Treat it as unverified."}
           </p>
-          {!!evidence?.rejected_citations && (
+          {!!evidence.rejected_citations && (
             <p style={{ fontSize: 12 }}>
               {evidence.rejected_citations} unmatched citations were omitted.
             </p>
           )}
-          {evidence?.citations?.map((citation) => (
+          {evidence.citations?.map((citation) => (
             <blockquote
               key={citation.chunk_id + citation.quote}
               style={{

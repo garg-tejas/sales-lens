@@ -46,7 +46,6 @@ function CallReviewSession({ callId, onRestart }: { callId: string; onRestart: (
   const setGlobalConnection = useSetConnection();
 
   useEffect(() => {
-    if (!callId) return;
     let lastSeq = 0;
     let terminal = false;
     let retries = 0;
@@ -111,20 +110,7 @@ function CallReviewSession({ callId, onRestart }: { callId: string; onRestart: (
           }
           if (event.type === "transcript_segment" && event.segment) {
             setProgress(event.progress || 0);
-            if (!event.is_partial) {
-              setSegments((s) => {
-                const last = s[s.length - 1];
-                if (
-                  last &&
-                  last.start_time === event.segment!.start_time &&
-                  last.end_time === event.segment!.end_time &&
-                  last.text === event.segment!.text
-                ) {
-                  return s;
-                }
-                return [...s, event.segment!];
-              });
-            }
+            setSegments((s) => [...s, event.segment!]);
           }
           if (event.type === "completed") {
             terminal = true;
