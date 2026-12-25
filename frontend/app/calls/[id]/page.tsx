@@ -11,6 +11,12 @@ import type {
   ConnectionStatus as ConnectionStatusType,
 } from "../../../lib/types";
 
+const STABLE_STREAM_MS = 10_000;
+
+function audioSource(callId: string, { ticket, expires_in }: { ticket: string; expires_in: number }) {
+  return { url: audioUrl(callId, ticket), expiresAt: Date.now() + (expires_in - 1) * 1000 };
+}
+
 export default function CallDashboard() {
   const params = useParams<{ id: string }>();
   const [attempt, setAttempt] = useState(0);
@@ -34,7 +40,7 @@ function CallReviewSession({ callId, onRestart }: { callId: string; onRestart: (
   const [replayed, setReplayed] = useState(false);
   const [retryable, setRetryable] = useState(false);
   const [stage, setStage] = useState("");
-  const [audio, setAudio] = useState<string>();
+  const [audio, setAudio] = useState<{ url: string; expiresAt: number }>();
   // Words arrive while Whisper decodes, before speakers are known.
   const [liveLines, setLiveLines] = useState<string[]>([]);
   const setGlobalConnection = useSetConnection();
@@ -44,6 +50,7 @@ function CallReviewSession({ callId, onRestart }: { callId: string; onRestart: (
     let lastSeq = 0;
     let terminal = false;
     let retries = 0;
+    let openedAt = Infinity;
     let ws: WebSocket | null = null;
     let closedByUnmount = false;
     let retryTimer: ReturnType<typeof setTimeout> | null = null;
@@ -57,16 +64,18 @@ function CallReviewSession({ callId, onRestart }: { callId: string; onRestart: (
 
     const connect = async (isRetry: boolean) => {
       setConnection(isRetry ? "reconnecting" : "connecting");
+      openedAt = Infinity;
       let ticket: string;
       try {
-        ticket = await fetchTicket(callId);
+        const credential = await fetchTicket(callId);
+        ticket = credential.ticket;
+        if (!closedByUnmount) setAudio((current) => current ?? audioSource(callId, credential));
       } catch (cause) {
         if (!closedByUnmount)
           fail(cause instanceof Error ? cause.message : "This recording could not be opened.");
         return;
       }
       if (closedByUnmount) return;
-      setAudio((current) => current ?? audioUrl(callId, ticket));
       ws = streamCall(
         callId,
         ticket,
@@ -146,12 +155,14 @@ function CallReviewSession({ callId, onRestart }: { callId: string; onRestart: (
       );
 
       ws.onopen = () => {
+        openedAt = Date.now();
         setConnection("connected");
         setGlobalConnection("connected");
       };
       ws.onclose = () => {
         if (closedByUnmount || terminal) return;
-        retries += 1;
+        // Only streams that keep dropping at once use up the retries.
+        retries = Date.now() - openedAt > STABLE_STREAM_MS ? 1 : retries + 1;
         if (retries > 5) {
           fail("The stream closed repeatedly. Reopen this recording to try review again.");
           return;
@@ -171,6 +182,16 @@ function CallReviewSession({ callId, onRestart }: { callId: string; onRestart: (
       setGlobalConnection(null);
     };
   }, [callId, setGlobalConnection]);
+
+  async function renewAudio() {
+    // Any other error, such as a missing recording, would fail again.
+    if (!audio || Date.now() < audio.expiresAt) return;
+    try {
+      setAudio(audioSource(callId, await fetchTicket(callId)));
+    } catch (cause) {
+      setStreamError(cause instanceof Error ? cause.message : "The recording could not be opened.");
+    }
+  }
 
   async function retry() {
     try {
@@ -193,7 +214,8 @@ function CallReviewSession({ callId, onRestart }: { callId: string; onRestart: (
       replayed={replayed}
       stage={stage}
       liveLines={liveLines}
-      audioSrc={audio}
+      audioSrc={audio?.url}
+      onAudioError={renewAudio}
       onRetry={retryable ? retry : undefined}
     />
   );

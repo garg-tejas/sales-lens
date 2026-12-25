@@ -26,6 +26,7 @@ interface RecordingReviewProps {
   stage?: string;
   liveLines?: string[];
   audioSrc?: string;
+  onAudioError?: () => void;
   onRetry?: () => void;
 }
 
@@ -56,6 +57,7 @@ export function RecordingReview({
   stage,
   liveLines = [],
   audioSrc,
+  onAudioError,
   onRetry,
 }: RecordingReviewProps) {
   const [query, setQuery] = useState("");
@@ -65,6 +67,8 @@ export function RecordingReview({
   // An object, so choosing the same segment twice seeks twice.
   const [seek, setSeek] = useState<{ seconds: number } | null>(null);
   const player = useRef<HTMLAudioElement>(null);
+  // Where to continue when a failed source is replaced.
+  const interrupted = useRef<{ seconds: number; playing: boolean } | null>(null);
   const rows = useRef(new Map<number, HTMLLIElement>());
   const speakers = [...new Set(segments.map((segment) => segment.speaker))];
   const end = Math.max(
@@ -130,7 +134,7 @@ export function RecordingReview({
   }
 
   return (
-    <main id="main-content" className="container">
+    <main className="container">
       <header className="review-header">
         <div>
           <p className="eyebrow">Recording / source review</p>
@@ -206,6 +210,18 @@ export function RecordingReview({
             aria-label="Call recording"
             style={{ width: "100%", marginBottom: 12 }}
             onTimeUpdate={(event) => followPlayback(event.currentTarget.currentTime)}
+            onError={(event) => {
+              const { currentTime, paused } = event.currentTarget;
+              interrupted.current = { seconds: currentTime, playing: !paused };
+              onAudioError?.();
+            }}
+            onLoadedMetadata={(event) => {
+              if (!interrupted.current) return;
+              const { seconds, playing } = interrupted.current;
+              interrupted.current = null;
+              event.currentTarget.currentTime = seconds;
+              if (playing) void event.currentTarget.play().catch(() => {});
+            }}
           />
         ) : null}
         {!segments.length ? (

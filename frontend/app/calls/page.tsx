@@ -21,7 +21,8 @@ function formatDate(dateStr: string): string {
 const SEARCH_DELAY_MS = 250;
 
 export default function CallsPage() {
-  const [calls, setCalls] = useState<Call[] | null>(null);
+  const [library, setLibrary] = useState<{ query: string; calls: Call[]; hasMore: boolean } | null>(null);
+  const [loadingMore, setLoadingMore] = useState(false);
   const [query, setQuery] = useState("");
   const [loadFailed, setLoadFailed] = useState(false);
   const [error, setError] = useState("");
@@ -31,14 +32,14 @@ export default function CallsPage() {
     const timer = setTimeout(
       () =>
         fetchCalls(query.trim())
-          .then((rows) => {
+          .then((page) => {
             if (!current) return;
-            setCalls(rows);
+            setLibrary({ query: query.trim(), ...page });
             setLoadFailed(false);
           })
           .catch(() => {
             if (!current) return;
-            setCalls([]);
+            setLibrary({ query: query.trim(), calls: [], hasMore: false });
             setLoadFailed(true);
           }),
       query ? SEARCH_DELAY_MS : 0,
@@ -54,13 +55,32 @@ export default function CallsPage() {
     setError("");
     try {
       await deleteCall(call.id);
-      setCalls((rows) => rows?.filter((row) => row.id !== call.id) ?? null);
+      setLibrary((shown) => shown && { ...shown, calls: shown.calls.filter((row) => row.id !== call.id) });
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : "The recording could not be deleted.");
     }
   }
 
-  if (calls === null) return <CallsLoading />;
+  if (library === null) return <CallsLoading />;
+  const { calls, hasMore } = library;
+
+  async function showOlder() {
+    setError("");
+    setLoadingMore(true);
+    try {
+      const page = await fetchCalls(library!.query, calls.length);
+      setLibrary((shown) => {
+        if (shown?.query !== library!.query) return shown;
+        // An upload in another tab shifts the pages, so a call can arrive twice.
+        const known = new Set(shown.calls.map((call) => call.id));
+        return { ...shown, calls: [...shown.calls, ...page.calls.filter((call) => !known.has(call.id))], hasMore: page.hasMore };
+      });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : "Older calls could not be loaded.");
+    } finally {
+      setLoadingMore(false);
+    }
+  }
 
   const searching = query.trim() !== "";
 
@@ -70,7 +90,7 @@ export default function CallsPage() {
         <div style={{ marginBottom: 24 }}>
           <h1>Past Calls</h1>
           <p style={{ color: "var(--text-secondary)", fontSize: 14, marginTop: 4 }}>
-            {loadFailed ? "Recording library unavailable" : searching ? `${calls.length} matching` : calls.length === 0 ? "No calls analyzed yet" : `${calls.length} call${calls.length > 1 ? "s" : ""}`}
+            {loadFailed ? "Recording library unavailable" : searching ? `${calls.length}${hasMore ? "+" : ""} matching` : calls.length === 0 ? "No calls analyzed yet" : `${calls.length}${hasMore ? "+" : ""} call${calls.length > 1 ? "s" : ""}`}
           </p>
           <label>
             <span className="sr-only">Search filenames and transcripts</span>
@@ -162,6 +182,11 @@ export default function CallsPage() {
               </button>
               </div>
             ))}
+            {hasMore ? (
+              <button type="button" className="btn btn-secondary" disabled={loadingMore} onClick={showOlder}>
+                {loadingMore ? "Loading…" : "Show older calls"}
+              </button>
+            ) : null}
           </div>
         )}
       </div>

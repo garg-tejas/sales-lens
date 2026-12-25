@@ -34,10 +34,15 @@ export async function uploadCall(file: File): Promise<{ call_id: string }> {
   return res.json();
 }
 
-export async function fetchCalls(query = ""): Promise<Call[]> {
-  const res = await request(`/calls${query ? `?q=${encodeURIComponent(query)}` : ""}`);
+const CALLS_PER_PAGE = 50;
+
+/** One page of the library, and whether older calls follow it. */
+export async function fetchCalls(query: string, offset = 0): Promise<{ calls: Call[]; hasMore: boolean }> {
+  const params = new URLSearchParams({ q: query, limit: String(CALLS_PER_PAGE + 1), offset: String(offset) });
+  const res = await request(`/calls?${params}`);
   if (!res.ok) throw new Error("The recording library could not be loaded.");
-  return res.json();
+  const rows: Call[] = await res.json();
+  return { calls: rows.slice(0, CALLS_PER_PAGE), hasMore: rows.length > CALLS_PER_PAGE };
 }
 
 export async function deleteCall(callId: string): Promise<void> {
@@ -67,10 +72,10 @@ export async function askQuestion(callId: string, question: string): Promise<QAR
 }
 
 /** A short-lived credential: browsers cannot send headers with WebSockets or audio. */
-export async function fetchTicket(callId: string): Promise<string> {
+export async function fetchTicket(callId: string): Promise<{ ticket: string; expires_in: number }> {
   const res = await request(`/calls/${callId}/ticket`, { method: "POST" });
   if (!res.ok) throw await failure(res, "This recording could not be opened.");
-  return (await res.json()).ticket;
+  return res.json();
 }
 
 export function audioUrl(callId: string, ticket: string): string {
