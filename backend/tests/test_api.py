@@ -70,6 +70,14 @@ def test_search_covers_transcripts_and_treats_wildcards_literally(client, upload
     assert [c["id"] for c in client.get("/calls", params={"q": "REVISED quote"}).json()] == [call_id]
     assert len(client.get("/calls", params={"q": ".wav"}).json()) == 2
     assert client.get("/calls", params={"q": "%"}).json() == []
+    assert client.get("/calls", params={"q": "revised\x00 quote"}).json()[0]["id"] == call_id
+
+
+def test_paging_reaches_every_call(client, upload):
+    ids = {upload() for _ in range(5)}
+    pages = [client.get("/calls", params={"limit": 2, "offset": n}).json() for n in (0, 2, 4)]
+    assert [len(page) for page in pages] == [2, 2, 1]
+    assert {call["id"] for page in pages for call in page} == ids
 
 
 def test_timestamps_are_marked_as_utc(client, upload):

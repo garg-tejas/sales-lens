@@ -224,6 +224,9 @@ async def _stream_review(call_id: str, websocket: WebSocket) -> None:
     elif state["status"] == "completed" or not await asyncio.to_thread(
         redis_state.lease_is_held, call_id
     ):
+        if state["status"] != "completed":
+            # The job may have finished between the two reads. It saves its state first.
+            state = await asyncio.to_thread(_saved_state, call_uuid)
         for event in existing_review_events(state):
             await websocket.send_json(event)
         return
@@ -345,7 +348,8 @@ def list_calls(
 ) -> list[Call]:
     """Past calls, newest first. ``q`` matches filenames and everything that was said."""
     query = select(Call).order_by(Call.created_at.desc(), Call.id)
-    if term := q.strip():
+    # PostgreSQL text cannot hold NUL, and rejects a query that contains one.
+    if term := q.replace("\x00", "").strip():
         said = exists().where(
             Transcript.call_id == Call.id, Transcript.text.icontains(term, autoescape=True)
         )

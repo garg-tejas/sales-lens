@@ -6,6 +6,7 @@ import uuid
 
 import pytest
 
+from app import main
 from app.config import settings
 from app.db import SessionLocal
 from app.models import Call
@@ -142,6 +143,15 @@ def test_a_dead_worker_is_reported_instead_of_hanging(client, upload, watch):
     redis_state.set_state(call_id, {"status": "processing"})
     assert watch(call_id)[-1]["retryable"]
     assert client.post(f"/calls/{call_id}/retry").status_code == 200
+
+
+def test_a_job_that_finishes_while_a_viewer_connects_is_not_an_error(client, upload, watch, monkeypatch):
+    call_id = upload()
+    watch(call_id)
+    wait_until(lambda: not redis_state.lease_is_held(call_id))
+    saved_state, stale = main._saved_state, [{"status": "processing"}]
+    monkeypatch.setattr(main, "_saved_state", lambda call: stale.pop() if stale else saved_state(call))
+    assert [e["type"] for e in watch(call_id)] == ["transcript_snapshot", "completed"]
 
 
 def test_review_outlives_the_redis_cache(client, upload, watch):

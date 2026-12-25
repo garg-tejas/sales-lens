@@ -1,7 +1,4 @@
-"""
-Model manager: pre-loads and caches GPU models at startup so they stay resident
-in VRAM across requests.  All inference runs under torch.inference_mode().
-"""
+"""Load each speech and embedding model once and keep it in memory across requests."""
 
 from __future__ import annotations
 
