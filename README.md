@@ -51,7 +51,7 @@ GET    /health, /ready        →  liveness, and database and Redis readiness
 
 1. **Transcription** — faster-whisper (medium, CUDA, beam=5, VAD filter). Words are published as each part of the recording is decoded. Without CUDA it runs on the CPU with int8.
 2. **Diarization** — pyannote/speaker-diarization-community-1 (default). Its exclusive speaker track is aligned to word timestamps, so one sentence can be split between two speakers.
-3. **Role identification** — LLM maps speaker labels to Agent/Customer
+3. **Role identification** — LLM maps speaker labels to Agent/Customer. If it cannot, speakers are numbered instead of guessed, and the page says so
 4. **Intelligence** — LLM detects objections, action items, topics, scoring. Output is schema-checked, tied to transcript segments, and the total score is computed in code from the model's four ratings.
 5. **RAG indexing** — sentence-transformers embeddings + FAISS vector store, fused with BM25 at query time
 
@@ -162,7 +162,7 @@ For diarization benchmark runs and model selection history, see `backend/eval/RE
 | `WHISPER_MODEL_SIZE` | `medium` | Whisper model size |
 | `USE_LLM_INTELLIGENCE` | `true` | Use LLM for objection/action/score analysis |
 | `HF_MODEL_ANALYSIS` | `Qwen/Qwen3.5-9B:together` | Primary LLM. If the pinned provider fails, the router picks another |
-| `HF_MODEL_QA` | `Qwen/Qwen3.5-9B:together` | Fallback LLM for Q&A |
+| `HF_MODEL_QA` | `Qwen/Qwen3.5-9B:together` | Primary LLM for Q&A, and the fallback for analysis |
 | `API_KEY` | | Protects every call endpoint. Required when `APP_ENV=production` |
 | `ALLOWED_ORIGINS` | `http://localhost:3000` | Comma-separated frontend origins for CORS and WebSockets |
 | `REDACT_PII` | `true` | Mask emails, phone and card numbers in LLM prompts and the search index |

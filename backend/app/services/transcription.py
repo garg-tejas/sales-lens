@@ -19,7 +19,8 @@ class Transcription:
     segments: list[dict]
     language: str
     duration: float
-    # "pyannote" when speakers were separated, otherwise why they were not.
+    # "pyannote" when speakers were separated and named, "roles_unknown" when they
+    # were only separated, otherwise why they were not.
     diarization: str
 
 
@@ -180,31 +181,20 @@ def _speakerize_with_words(
     return chunks
 
 
-def _apply_role_mapping(
-    segments: list[dict], turns: list[tuple[float, float, str]]
-) -> list[dict]:
-    if not segments:
-        return segments
+def _name_speakers(segments: list[dict]) -> str:
+    """Replace pyannote's labels in place and return the diarization status.
 
-    role_map = identify_roles(segments)
-    if role_map:
-        for seg in segments:
-            seg["speaker"] = role_map.get(seg["speaker"], seg["speaker"])
-        return segments
-
-    labels = sorted(set(label for _, _, label in turns))
-    if len(labels) >= 2:
-        fallback = {labels[0]: "Agent", labels[1]: "Customer"}
-        for i, label in enumerate(labels[2:], start=3):
-            fallback[label] = f"Speaker {i}"
-        for seg in segments:
-            seg["speaker"] = fallback.get(seg["speaker"], seg["speaker"])
-    elif labels:
-        for seg in segments:
-            if seg["speaker"] == labels[0]:
-                seg["speaker"] = "Agent"
-
-    return segments
+    Without identified roles the speakers are numbered. Guessing would hide a
+    customer's objections, because the keyword rules skip the agent.
+    """
+    names = identify_roles(segments)
+    status = "pyannote" if names else "roles_unknown"
+    if not names:
+        labels = sorted({seg["speaker"] for seg in segments})
+        names = {label: f"Speaker {number}" for number, label in enumerate(labels, start=1)}
+    for seg in segments:
+        seg["speaker"] = names.get(seg["speaker"], seg["speaker"])
+    return status
 
 
 def _emit_diarization_metrics(
@@ -281,9 +271,9 @@ def apply_diarization(audio: Any, segments: list[dict]) -> tuple[list[dict], str
             }
         )
 
-    diarized_segments = _apply_role_mapping(diarized_segments, turns)
+    status = _name_speakers(diarized_segments)
     _emit_diarization_metrics(diarized_segments, turns)
-    return diarized_segments, "pyannote"
+    return diarized_segments, status
 
 
 def _segment_words(segment: Any) -> list[dict]:

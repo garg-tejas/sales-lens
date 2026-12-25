@@ -7,7 +7,7 @@ import numpy as np
 import pytest
 
 from app.config import Settings, settings
-from app.services import models, transcription
+from app.services import intelligence, models, transcription
 
 
 class Annotation:
@@ -60,12 +60,40 @@ def test_speakers_are_read_from_the_pyannote_4_output(whisper, monkeypatch):
         exclusive_speaker_diarization=exclusive,
     )
     monkeypatch.setattr(transcription, "get_diarization", lambda: lambda *_a, **_k: output)
+    roles = {"SPEAKER_00": "Agent", "SPEAKER_01": "Customer"}
+    monkeypatch.setattr(transcription, "identify_roles", lambda _: roles)
     result = transcription.transcribe_segments("call.wav")
     assert [(s["speaker"], s["text"]) for s in result.segments] == [
         ("Agent", "Hello there."),
         ("Customer", "Hi!"),
     ]
     assert (result.diarization, result.duration, result.language) == ("pyannote", 3.0, "en")
+
+
+@pytest.mark.parametrize("customer", ["SPEAKER_00", "SPEAKER_01"])
+def test_unknown_roles_are_not_guessed_and_keep_the_objections(whisper, monkeypatch, customer):
+    output = Annotation((0.0, 1.0, "SPEAKER_00"), (1.9, 2.5, "SPEAKER_01"))
+    if customer == "SPEAKER_00":
+        words = [SimpleNamespace(word=" Too expensive.", start=0.0, end=1.0), WORDS[2]]
+    else:
+        words = [WORDS[0], SimpleNamespace(word=" Too expensive.", start=2.0, end=2.4)]
+    monkeypatch.setattr(SEGMENT, "words", words)
+    monkeypatch.setattr(transcription, "get_diarization", lambda: lambda *_a, **_k: output)
+    result = transcription.transcribe_segments("call.wav")
+    assert result.diarization == "roles_unknown"
+    assert [s["speaker"] for s in result.segments] == ["Speaker 1", "Speaker 2"]
+    assert [o["text"] for o in intelligence.detect_objections(result.segments)] == ["Too expensive."]
+
+
+def test_a_lone_speaker_is_not_assumed_to_be_the_agent(whisper, monkeypatch):
+    monkeypatch.setattr(transcription, "identify_roles", intelligence.identify_roles)
+    monkeypatch.setattr(SEGMENT, "words", [SimpleNamespace(word=" Too expensive.", start=0.0, end=1.0)])
+    monkeypatch.setattr(
+        transcription, "get_diarization", lambda: lambda *_a, **_k: Annotation((0.0, 2.5, "SPEAKER_00"))
+    )
+    result = transcription.transcribe_segments("call.wav")
+    assert result.diarization == "roles_unknown"
+    assert len(intelligence.detect_objections(result.segments)) == 1
 
 
 def test_plain_annotations_still_work():

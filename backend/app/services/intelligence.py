@@ -338,10 +338,10 @@ Transcript:
 
 
 def identify_roles(segments: list[dict]) -> dict[str, str]:
+    """Map speaker labels to Agent and Customer, or return {} when that is not known."""
     speaker_labels = sorted(set(s["speaker"] for s in segments))
-
-    if len(speaker_labels) <= 1:
-        return {speaker_labels[0]: "Agent"} if speaker_labels else {}
+    if len(speaker_labels) < 2:
+        return {}
 
     transcript = "\n".join(
         f"[{s['speaker']} @ {s['start_time']:.0f}s] {s['text']}"

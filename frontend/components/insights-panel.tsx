@@ -178,7 +178,9 @@ export function InsightsPanel({ insights, isLoading, onInspect }: InsightsPanelP
 
       {insights.diarization && insights.diarization !== "pyannote" ? (
         <p className="error-banner">
-          Speakers could not be separated, so talk time and roles are incomplete.
+          {insights.diarization === "roles_unknown"
+            ? "The agent and the customer could not be identified, so speakers are numbered."
+            : "Speakers could not be separated, so talk time and roles are incomplete."}
         </p>
       ) : null}
 
