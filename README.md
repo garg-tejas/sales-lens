@@ -239,7 +239,7 @@ The review screen places a searchable transcript beside its recorded analysis. S
 
 A finished call replays from Redis, or from PostgreSQL once the cache has expired, without touching a model. Failed and interrupted attempts are never restarted automatically: the page offers a retry.
 
-For credential-free UI inspection, run the frontend development server and open `/design-preview`. It renders the real review components with clearly labeled synthetic records, and returns 404 in production.
+For credential-free UI inspection, run the frontend development server and open `/design-preview`. It renders the real review components with clearly labeled synthetic records, and returns 404 in production. The deployed app has a public `/sample` review with made-up data.
 
 ## Limits
 

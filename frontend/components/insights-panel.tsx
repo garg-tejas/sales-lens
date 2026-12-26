@@ -4,6 +4,7 @@ import type { ActionItem, ConversationMetrics, Insights, Objection } from "../li
 interface InsightsPanelProps {
   insights: Insights | null;
   isLoading: boolean;
+  failed?: boolean;
   onInspect?: (timestamp: number) => void;
 }
 
@@ -106,7 +107,7 @@ function ConversationStats({ metrics }: { metrics: ConversationMetrics }) {
   );
 }
 
-export function InsightsPanel({ insights, isLoading, onInspect }: InsightsPanelProps) {
+export function InsightsPanel({ insights, isLoading, failed, onInspect }: InsightsPanelProps) {
   if (isLoading) {
     return (
       <div>
@@ -125,7 +126,7 @@ export function InsightsPanel({ insights, isLoading, onInspect }: InsightsPanelP
       <div>
         <h4>Insights</h4>
         <p style={{ color: "var(--text-tertiary)", fontSize: 14, textAlign: "center", padding: "2rem 0" }}>
-          No recorded analysis is available for this view.
+          {failed ? "Insights could not be loaded. Reload the page to try again." : "No recorded analysis is available for this view."}
         </p>
       </div>
     );

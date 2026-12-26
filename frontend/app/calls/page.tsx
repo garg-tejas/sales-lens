@@ -26,6 +26,7 @@ export default function CallsPage() {
   const [query, setQuery] = useState("");
   const [loadFailed, setLoadFailed] = useState(false);
   const [error, setError] = useState("");
+  const [reload, setReload] = useState(0);
 
   useEffect(() => {
     let current = true;
@@ -48,7 +49,7 @@ export default function CallsPage() {
       current = false;
       clearTimeout(timer);
     };
-  }, [query]);
+  }, [query, reload]);
 
   async function remove(call: Call) {
     if (!window.confirm(`Delete ${call.filename}? This erases its audio, transcript and insights.`)) return;
@@ -106,7 +107,15 @@ export default function CallsPage() {
           {error ? <p className="error-banner" role="alert" style={{ marginTop: 12 }}>{error}</p> : null}
         </div>
 
-        {calls.length === 0 ? (
+        {loadFailed ? (
+          <div className="card load-failure" role="alert">
+            <h2>Could not load recordings</h2>
+            <p className="error-banner">The service could not return your recording library. This does not mean your recordings are missing.</p>
+            <div className="load-failure-actions">
+              <button type="button" className="btn" onClick={() => { setLibrary(null); setReload((value) => value + 1); }}>Try again</button>
+            </div>
+          </div>
+        ) : calls.length === 0 ? (
           <div className="card">
             <EmptyState
               icon={
@@ -117,16 +126,17 @@ export default function CallsPage() {
                   <line x1="8" y1="23" x2="16" y2="23" />
                 </svg>
               }
-              title={loadFailed ? "Could not load recordings" : searching ? "No matching calls" : "No calls yet"}
-              description={loadFailed ? "The service could not return your recording library. Refresh this page to try again; this does not mean your recordings are missing." : searching ? "No filename or transcript contains that text." : "Upload a recording to review its transcript and source-linked analysis."}
-              action={loadFailed || searching ? undefined : { label: "Upload a Call", href: "/" }}
+              title={searching ? "No matching calls" : "No calls yet"}
+              description={searching ? "No filename or transcript contains that text." : "Upload a recording to review its transcript and source-linked analysis."}
+              action={searching ? undefined : { label: "Upload a Call", href: "/" }}
             />
           </div>
         ) : (
           <div style={{ display: "flex", flexDirection: "column", gap: 8 }}>
             {calls.map((c) => (
-              <div key={c.id} style={{ display: "flex", gap: 8, alignItems: "center" }}>
+              <div key={c.id} className="call-row">
               <Link
+                className="call-link"
                 href={`/calls/${c.id}`}
                 style={{
                   display: "flex",
@@ -143,7 +153,7 @@ export default function CallsPage() {
                 }}
               >
                 <div style={{ display: "flex", alignItems: "center", gap: 12, minWidth: 0, flex: 1 }}>
-                  <div style={{
+                  <div className="call-icon" style={{
                     width: 36,
                     height: 36,
                     borderRadius: "var(--radius-sm)",
@@ -159,7 +169,7 @@ export default function CallsPage() {
                     </svg>
                   </div>
                   <div style={{ minWidth: 0 }}>
-                    <div style={{ fontWeight: 500, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
+                    <div className="call-name" style={{ fontWeight: 500, fontSize: 14, overflow: "hidden", textOverflow: "ellipsis", whiteSpace: "nowrap" }}>
                       {c.filename}
                     </div>
                     <div style={{ fontSize: 12, color: "var(--text-tertiary)", marginTop: 2 }}>

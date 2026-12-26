@@ -4,6 +4,7 @@ import type { SentimentPoint } from "../lib/types";
 
 interface SentimentChartProps {
   data: SentimentPoint[];
+  failed?: boolean;
 }
 
 function CustomTooltip({ active, payload }: any) {
@@ -30,13 +31,13 @@ function CustomTooltip({ active, payload }: any) {
   return null;
 }
 
-export function SentimentChartComponent({ data }: SentimentChartProps) {
+export function SentimentChartComponent({ data, failed }: SentimentChartProps) {
   if (!data || data.length === 0) {
     return (
       <div>
         <h4>Sentiment Timeline</h4>
         <p style={{ color: "var(--text-tertiary)", fontSize: 14, textAlign: "center", padding: "2rem 0" }}>
-          No sentiment data recorded.
+          {failed ? "Sentiment could not be loaded." : "No sentiment data recorded."}
         </p>
       </div>
     );

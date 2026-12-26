@@ -6,6 +6,8 @@ export const LOCKED_EVENT = "saleslens:locked";
 
 import type { Call, Insights, QAResponse, StreamEvent } from "./types";
 
+const UNREACHABLE = "Could not reach the SalesLens server. Check your connection and try again in a minute.";
+
 export function saveApiKey(key: string): void {
   // Session storage: the key is gone once the tab is closed.
   sessionStorage.setItem(KEY_STORAGE, key);
@@ -15,7 +17,13 @@ async function request(path: string, init: RequestInit = {}): Promise<Response> 
   const headers = new Headers(init.headers);
   const key = sessionStorage.getItem(KEY_STORAGE);
   if (key) headers.set("Authorization", `Bearer ${key}`);
-  const res = await fetch(`${API}${path}`, { cache: "no-store", ...init, headers });
+  let res: Response;
+  try {
+    res = await fetch(`${API}${path}`, { cache: "no-store", ...init, headers });
+  } catch {
+    // The browser only says "Failed to fetch", which tells the reader nothing.
+    throw new Error(UNREACHABLE);
+  }
   if (res.status === 401) window.dispatchEvent(new Event(LOCKED_EVENT));
   return res;
 }
@@ -57,7 +65,8 @@ export async function retryCall(callId: string): Promise<void> {
 
 export async function fetchInsights(callId: string): Promise<Insights | null> {
   const res = await request(`/calls/${callId}/insights`);
-  if (!res.ok) return null;
+  if (res.status === 404) return null;
+  if (!res.ok) throw new Error("The recorded insights could not be loaded.");
   return res.json();
 }
 

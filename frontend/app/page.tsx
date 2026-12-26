@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useRouter } from "next/navigation";
 import Link from "next/link";
 import { uploadCall } from "../lib/api";
+import { sampleInsights, sampleSegments } from "../lib/sample";
 
 export default function HomePage() {
   const router = useRouter();
@@ -151,6 +152,19 @@ export default function HomePage() {
             View Past Calls
           </Link>
         </div>
+
+        <section className="card sample-teaser" aria-label="Sample review">
+          <p className="eyebrow">Sample review · made-up data</p>
+          <blockquote>{sampleSegments[1].text}</blockquote>
+          <p className="muted">
+            Call score {sampleInsights.call_score?.total} · {sampleInsights.objections?.length} objection
+            {sampleInsights.objections?.length === 1 ? "" : "s"} · {sampleInsights.action_items?.length} action item
+            {sampleInsights.action_items?.length === 1 ? "" : "s"}
+          </p>
+          <Link href="/sample" className="btn btn-secondary" style={{ marginTop: 12 }}>
+            Open the sample review desk
+          </Link>
+        </section>
       </div>
     </main>
   );

@@ -256,6 +256,48 @@ ul,ol {
   padding-left:16px;
   margin-left:8px
 }
+/* The status colours are made for light surfaces, so the chip stays light on the dark header. */
+.header-connection .badge {
+  background:var(--surface)!important
+}
+.load-failure {
+  display:grid;
+  gap:16px;
+  max-width:640px;
+  margin:24px auto
+}
+.load-failure h1 {
+  font-size:1.8rem
+}
+.load-failure-actions {
+  display:flex;
+  gap:8px;
+  flex-wrap:wrap
+}
+.call-row {
+  display:flex;
+  gap:8px;
+  align-items:center
+}
+.sample-banner {
+  padding:14px clamp(20px,4vw,60px);
+  background:var(--warning-subtle);
+  color:var(--warning-dark);
+  border-bottom:1px solid var(--border);
+  font-size:.85rem
+}
+.sample-teaser {
+  margin:40px auto 0;
+  max-width:520px;
+  text-align:left
+}
+.sample-teaser blockquote {
+  margin:12px 0;
+  padding-left:12px;
+  border-left:2px solid var(--border);
+  font-family:Georgia,serif;
+  font-size:.95rem
+}
 .skip-link {
   position:fixed;
   top:10px;
@@ -535,7 +577,8 @@ ul,ol {
   padding:17px 20px
 }
 .header-connection {
-  padding-left:8px;
+  border-left:0;
+  padding-left:0;
   margin-left:0
 }
 .app-header nav>a {
@@ -564,6 +607,26 @@ ul,ol {
 .qa-form-row .input {
   flex:1;
   min-width:160px
+}
+.call-row {
+  flex-wrap:wrap;
+  justify-content:flex-end;
+  margin-bottom:8px
+}
+.call-row .call-link {
+  flex:1 1 100%!important;
+  flex-wrap:wrap;
+  gap:8px
+}
+.call-icon {
+  display:none!important
+}
+.call-name {
+  white-space:normal!important;
+  overflow-wrap:anywhere
+}
+.review-header h1 {
+  font-size:1.7rem
 }
 
 }

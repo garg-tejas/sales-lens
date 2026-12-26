@@ -37,6 +37,7 @@ function CallReviewSession({ callId, onRestart }: { callId: string; onRestart: (
     useState<ConnectionStatusType>("connecting");
   const [insightsLoading, setInsightsLoading] = useState(false);
   const [streamError, setStreamError] = useState<string | null>(null);
+  const [insightsFailed, setInsightsFailed] = useState(false);
   const [replayed, setReplayed] = useState(false);
   const [retryable, setRetryable] = useState(false);
   const [stage, setStage] = useState("");
@@ -128,6 +129,7 @@ function CallReviewSession({ callId, onRestart }: { callId: string; onRestart: (
                   );
               }
             } catch {
+              if (!closedByUnmount) setInsightsFailed(true);
               if (!closedByUnmount)
                 setStreamError(
                   "The transcript is ready, but its insights could not be loaded.",
@@ -197,6 +199,8 @@ function CallReviewSession({ callId, onRestart }: { callId: string; onRestart: (
       insights={insights}
       insightsLoading={insightsLoading}
       streamError={streamError}
+      insightsFailed={insightsFailed}
+      onReload={onRestart}
       replayed={replayed}
       stage={stage}
       liveLines={liveLines}

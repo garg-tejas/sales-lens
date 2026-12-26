@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
+import Link from "next/link";
 import { ConnectionStatus } from "./connection-status";
 import { InsightsPanel } from "./insights-panel";
 import { SentimentChartComponent } from "./sentiment-chart";
@@ -21,6 +22,8 @@ interface RecordingReviewProps {
   insights: Insights | null;
   insightsLoading: boolean;
   streamError?: string | null;
+  insightsFailed?: boolean;
+  onReload?: () => void;
   replayed?: boolean;
   readOnly?: boolean;
   initialEvidence?: QAResponse;
@@ -46,6 +49,8 @@ export function RecordingReview({
   insights,
   insightsLoading,
   streamError,
+  insightsFailed,
+  onReload,
   replayed,
   readOnly,
   initialEvidence,
@@ -126,6 +131,27 @@ export function RecordingReview({
       (segment) => segment.start_time <= seconds && segment.end_time > seconds,
     );
     setPlaying(index < 0 ? null : index);
+  }
+
+  // With nothing loaded, empty panels would read as an empty recording.
+  if (connection === "failed" && !segments.length && !insights) {
+    return (
+      <main className="container">
+        <div className="card load-failure" role="alert">
+          <h1>This recording could not be shown</h1>
+          <p className="error-banner">{streamError ?? "The recording review could not be loaded."}</p>
+          <div className="load-failure-actions">
+            {onRetry ? (
+              <button type="button" className="btn" onClick={onRetry}>Retry processing</button>
+            ) : null}
+            {onReload ? (
+              <button type="button" className={onRetry ? "btn btn-secondary" : "btn"} onClick={onReload}>Try again</button>
+            ) : null}
+            <Link href="/calls" className="btn btn-secondary">Back to the library</Link>
+          </div>
+        </div>
+      </main>
+    );
   }
 
   return (
@@ -340,12 +366,14 @@ export function RecordingReview({
             <InsightsPanel
               insights={insights}
               isLoading={insightsLoading}
+              failed={insightsFailed}
               onInspect={(timestamp) => inspect(timestamp, timestamp)}
             />
           </section>
           <section className="card">
             <SentimentChartComponent
               data={insights?.sentiment_timeline || []}
+              failed={insightsFailed}
             />
           </section>
         </aside>
