@@ -34,7 +34,16 @@ class Call(Base):
 
 class Transcript(Base):
     __tablename__ = "transcripts"
-    __table_args__ = (Index("ix_transcripts_call_id_start_time", "call_id", "start_time"),)
+    __table_args__ = (
+        Index("ix_transcripts_call_id_start_time", "call_id", "start_time"),
+        # Trigrams, so searching what was said (ILIKE '%term%') does not read every row.
+        Index(
+            "ix_transcripts_text_trgm",
+            "text",
+            postgresql_using="gin",
+            postgresql_ops={"text": "gin_trgm_ops"},
+        ),
+    )
     id: Mapped[int] = mapped_column(primary_key=True, autoincrement=True)
     call_id: Mapped[uuid.UUID] = mapped_column(Uuid, ForeignKey("calls.id", ondelete="CASCADE"))
     speaker: Mapped[str] = mapped_column(String(32), default="Unknown")

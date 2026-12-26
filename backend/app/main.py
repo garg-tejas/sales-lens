@@ -11,7 +11,7 @@ import anyio
 from fastapi import Depends, FastAPI, File, HTTPException, Query, UploadFile, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.responses import FileResponse, JSONResponse
-from sqlalchemy import exists, select, text
+from sqlalchemy import select, text
 from sqlalchemy.orm import Session
 from starlette.websockets import WebSocketDisconnect, WebSocketState
 
@@ -350,8 +350,9 @@ def list_calls(
     query = select(Call).order_by(Call.created_at.desc(), Call.id)
     # PostgreSQL text cannot hold NUL, and rejects a query that contains one.
     if term := q.replace("\x00", "").strip():
-        said = exists().where(
-            Transcript.call_id == Call.id, Transcript.text.icontains(term, autoescape=True)
+        # Uncorrelated, so PostgreSQL searches the transcripts once, through the trigram index.
+        said = Call.id.in_(
+            select(Transcript.call_id).where(Transcript.text.icontains(term, autoescape=True))
         )
         query = query.where(said | Call.filename.icontains(term, autoescape=True))
     return list(db.scalars(query.limit(limit).offset(offset)))
